@@ -46,6 +46,13 @@ static void c_run(char *a) {
     if (!src) { kprintf("run: %s: no such file\n", a); return; }
     script_run(src, args);
 }
+static void c_wipe(char *a) {
+    (void)a;
+    char yes[8];
+    kputs("Delete ALL files and apps? Type yes: ");
+    kreadline(yes, sizeof yes);
+    if (kstreq(yes, "yes")) { fs_wipe(); kputs("Wiped.\n"); } else kputs("Cancelled.\n");
+}
 static void c_cwernel(char *a){ (void)a; kputs("no. it's a KERNEL. no oooo o\n"); }
 static void c_reboot(char *a) { (void)a; kputs("Rebooting...\n"); hal_reboot(); }
 static void c_halt(char *a)   { (void)a; kputs("System halted. Bye!\n"); hal_halt(); }
@@ -97,6 +104,7 @@ static const struct cmd cmds[] = {
     {"write",    "<file> <text>", "write text to a file",   c_write},
     {"rm",       "<file>",        "delete a file",          c_rm},
     {"run",      "<file>",        "run a script",           c_run},
+    {"wipe",     "",              "delete all files",       c_wipe},
     {"echo",     "<text>",        "print text",             c_echo},
     {"uptime",   "",              "time since boot",        c_uptime},
     {"mem",      "",              "free memory",            c_mem},

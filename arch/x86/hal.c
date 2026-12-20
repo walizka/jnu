@@ -190,6 +190,10 @@ int hal_trygetc(void) {
 
 void hal_link_puts(const char *s) { while (*s) serial_putc(*s++); }
 
+/* no disk driver yet: files live in RAM only */
+int hal_store_save(const char *key, const void *data, size_t len) { (void)key; (void)data; (void)len; return -1; }
+int hal_store_load(const char *key, void *buf, size_t max) { (void)key; (void)buf; (void)max; return -1; }
+
 int hal_getc(void) {
     for (;;) {
         int c = hal_trygetc();

@@ -29,6 +29,9 @@ On the M5StickC Plus2:
 - button **B** (side) runs `clear`
 - the screen is a 40x12 color console
 
+Files and installed apps are saved in their own 256 KB flash partition (`jnufs`, see
+`partitions.csv`), so they survive reboots and power-offs. Flashing a new JNU keeps them.
+
 ## Tested on
 
 - **M5StickC Plus2** (ESP32-PICO-V3-02)

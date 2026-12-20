@@ -71,5 +71,5 @@ color
 ## Limits
 
 - An app can be up to 8 KB, 256 lines, and 32 variables (values up to 95 characters).
-- Apps live in RAM: 64 KB of storage on x86, 32 KB on ESP32. They disappear on reboot.
+- Storage: 32 KB on ESP32 (saved to flash, survives reboots), 64 KB on x86 (RAM only).
 - An app can't start another app.

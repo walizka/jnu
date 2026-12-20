@@ -16,3 +16,6 @@ uint32_t    hal_mem_kb(void);        /* available memory in KB */
 int         hal_cols(void);          /* screen width in characters */
 int         hal_trygetc(void);       /* a character if one is waiting, else -1 */
 void        hal_link_puts(const char *s); /* write to the host link only (serial), not the screen */
+/* persistent storage (key -> blob). Return -1 if the board has none. */
+int         hal_store_save(const char *key, const void *data, size_t len);
+int         hal_store_load(const char *key, void *buf, size_t max);  /* bytes read, -2 if missing, -1 if no storage */

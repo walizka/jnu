@@ -31,6 +31,7 @@ int         fs_rm(const char *name);
 void        fs_ls(void);
 uint32_t    fs_free(void);
 void        fs_init(void);
+void        fs_wipe(void);           /* delete everything, restore defaults */
 
 /* script.c: JNU Script interpreter */
 int script_run(const char *src, const char *args);

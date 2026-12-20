@@ -18,8 +18,8 @@ Mega lightweight: the whole x86 kernel, with a script language and a package man
 - **Package manager** (`pkg`): install apps over the USB/serial link, from this repo or straight from GitHub
 - **JNU Script**: a tiny language for apps (see [packages/README.md](packages/README.md))
 - Shell with command history (Up/Down), Ctrl+C and Ctrl+L
-- Commands: `help`, `neofetch`, `pkg`, `ls`, `cat`, `write`, `rm`, `run`, `echo`, `uptime`, `mem`, `uname`, `about`, `clear`, `reboot`, `halt`, `cwernel`
-- ramfs: a small filesystem in RAM (contents are lost on reboot)
+- Commands: `help`, `neofetch`, `pkg`, `ls`, `cat`, `write`, `rm`, `run`, `wipe`, `echo`, `uptime`, `mem`, `uname`, `about`, `clear`, `reboot`, `halt`, `cwernel`
+- Filesystem: files and apps saved to flash on ESP32 (RAM only on x86)
 - ANSI colors everywhere, including VGA and the M5Stick screen
 - x86: own GDT/IDT, PIC, 100 Hz PIT timer, interrupt-driven keyboard, `hlt` when idle (0% CPU), VGA + COM1 console, kernel panic on CPU exceptions
 - ESP32: serial console, plus on the M5StickC Plus2 a 40x12 color console on the screen and two buttons (A = `neofetch`, B = `clear`)
@@ -69,7 +69,9 @@ jadwiga@jnu:~$ moo hello
 | `pkg remove <name>` | uninstall |
 | `pkg installed` | what is installed |
 
-Packages come through `jnu-term`: it serves them from `packages/` in this repo, and downloads any it doesn't have from GitHub. Installed apps live in RAM, so they are gone after a reboot (for now).
+Packages come through `jnu-term`: it serves them from `packages/` in this repo, and downloads any it doesn't have from GitHub.
+
+On ESP32, installed apps and your files are saved to flash and survive reboots and power-offs. On x86 they live in RAM only (no disk driver yet). `wipe` deletes everything.
 
 Want to write your own? See [packages/README.md](packages/README.md).
 
@@ -77,7 +79,7 @@ Want to write your own? See [packages/README.md](packages/README.md).
 
 ```
 kernel/       the core, shared by every platform
-  hal.h       13 functions: all you need to write to port JNU
+  hal.h       15 functions: all you need to write to port JNU
 arch/x86/     PC / QEMU (Multiboot)
 arch/esp32/   ESP32 via ESP-IDF
 packages/     apps you can install with pkg
@@ -86,7 +88,7 @@ tools/        jnu-term (terminal + package server), genfont.py (screen font gene
 
 ## Porting
 
-Implement the 13 functions in `kernel/hal.h` (print a character, read a character, clear the screen, a millisecond clock, and so on), call `hal_init()` and then `jnu_main()`.
+Implement the 15 functions in `kernel/hal.h` (print a character, read a character, clear the screen, a millisecond clock, and so on), call `hal_init()` and then `jnu_main()`.
 
 ## Roadmap
 
@@ -94,7 +96,8 @@ Implement the 13 functions in `kernel/hal.h` (print a character, read a characte
 - [ ] multitasking (scheduler)
 - [ ] paging and a memory allocator
 - [x] package manager and a script language for apps
-- [ ] a real, persistent filesystem (keep apps after reboot)
+- [x] files and apps survive reboots (ESP32)
+- [ ] a disk driver for x86
 - [ ] Wi-Fi on ESP32: install packages without a computer
 - [ ] graphics, windows, a dock and the rest of "macOS"
 

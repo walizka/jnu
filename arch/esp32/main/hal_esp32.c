@@ -9,6 +9,8 @@
 #include "esp_system.h"
 #include "esp_chip_info.h"
 #include "esp_timer.h"
+#include "nvs_flash.h"
+#include "nvs.h"
 #include "sdkconfig.h"
 #include "jnu.h"
 #include "lcd_console.h"
@@ -17,7 +19,35 @@
 #define PIN_BTN_A 37
 #define PIN_BTN_B 39
 
+/* ---------- storage: NVS in its own "jnufs" partition ---------- */
+static nvs_handle_t store;
+static int store_ok;
+
+static void store_init(void) {
+    esp_err_t e = nvs_flash_init_partition("jnufs");
+    if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase_partition("jnufs");
+        e = nvs_flash_init_partition("jnufs");
+    }
+    store_ok = e == ESP_OK && nvs_open_from_partition("jnufs", "jnu", NVS_READWRITE, &store) == ESP_OK;
+}
+
+int hal_store_save(const char *key, const void *data, size_t len) {
+    if (!store_ok) return -1;
+    if (nvs_set_blob(store, key, data, len) != ESP_OK) return -1;
+    return nvs_commit(store) == ESP_OK ? 0 : -1;
+}
+
+int hal_store_load(const char *key, void *buf, size_t max) {
+    if (!store_ok) return -1;
+    size_t len = max;
+    esp_err_t e = nvs_get_blob(store, key, buf, &len);
+    if (e == ESP_ERR_NVS_NOT_FOUND) return -2;      /* storage works, key missing */
+    return e == ESP_OK ? (int)len : -1;
+}
+
 void hal_init(void) {
+    store_init();
     gpio_set_direction(PIN_HOLD, GPIO_MODE_OUTPUT);
     gpio_set_level(PIN_HOLD, 1);
     gpio_set_direction(PIN_BTN_A, GPIO_MODE_INPUT);
