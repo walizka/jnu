@@ -24,7 +24,7 @@ Mega lightweight: cały kernel x86 to **~8 KB kodu**, a ten sam rdzeń chodzi na
 
 ```
 kernel/       rdzeń, wspólny dla wszystkich platform
-  hal.h       10 funkcji — tyle trzeba napisać, żeby przenieść JNU
+  hal.h       11 funkcji — tyle trzeba napisać, żeby przenieść JNU
 arch/x86/     PC / QEMU (Multiboot)
 arch/esp32/   ESP32 przez ESP-IDF
 ```
@@ -38,11 +38,18 @@ make run          # okno VGA + konsola w terminalu
 make run-serial   # tylko terminal
 ```
 
-ESP32: patrz [arch/esp32/README.md](arch/esp32/README.md).
+ESP32: patrz [arch/esp32/README.md](arch/esp32/README.md). Komendy z komputera wpisujesz przez:
+
+```bash
+tools/jnu-term
+```
+
+Czcionka ekranu ESP32 jest wygenerowana z Liberation Mono (SIL OFL 1.1) przez `tools/genfont.py`.
 
 ## Co dalej
 
 - [ ] wielozadaniowość (scheduler)
 - [ ] paging i alokator pamięci
 - [ ] prawdziwy system plików
+- [x] konsola na ekranie M5StickC Plus2
 - [ ] grafika, okienka, dock i reszta „macOS”

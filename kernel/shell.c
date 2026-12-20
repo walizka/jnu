@@ -46,18 +46,24 @@ static void c_write(char *a) {
     if (fs_write(a, sp)) kputs("write: dysk pelny\n");
 }
 
+static void neofetch_info(int i) {
+    switch (i) {
+    case 0: kputs(C_GREEN "jadwiga@jnu" C_RESET); break;
+    case 1: kprintf(C_CYAN "OS:" C_RESET "     JNU %s (%s)", JNU_VERSION, hal_arch()); break;
+    case 2: kprintf(C_CYAN "CPU:" C_RESET "    %s", hal_cpu()); break;
+    case 3: kprintf(C_CYAN "Pamiec:" C_RESET " %u KB", hal_mem_kb()); break;
+    case 4: kputs(C_CYAN "Uptime:" C_RESET " "); uptime_str(); break;
+    }
+    kputs("\n");
+}
+
 static void c_neofetch(char *a) {
     (void)a;
-    for (int i = 0; i < 5; i++) {
-        kprintf(C_YELLOW "%s" C_RESET "  ", logo[i]);
-        switch (i) {
-        case 0: kputs(C_GREEN "jadwiga@jnu" C_RESET); break;
-        case 1: kprintf(C_CYAN "OS:" C_RESET "     JNU %s (%s)", JNU_VERSION, hal_arch()); break;
-        case 2: kprintf(C_CYAN "CPU:" C_RESET "    %s", hal_cpu()); break;
-        case 3: kprintf(C_CYAN "Pamiec:" C_RESET " %u KB", hal_mem_kb()); break;
-        case 4: kputs(C_CYAN "Uptime:" C_RESET " "); uptime_str(); break;
-        }
-        kputs("\n");
+    if (hal_cols() >= 60) {            /* szeroki ekran: logo obok */
+        for (int i = 0; i < 5; i++) { kprintf(C_YELLOW "%s" C_RESET "  ", logo[i]); neofetch_info(i); }
+    } else {                           /* waski (np. M5Stick): logo nad */
+        for (int i = 0; i < 5; i++) kprintf(C_YELLOW "%s" C_RESET "\n", logo[i]);
+        for (int i = 0; i < 5; i++) neofetch_info(i);
     }
 }
 
