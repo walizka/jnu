@@ -159,6 +159,7 @@ int hal_trygetc(void) {
     return -1;
 }
 
+const char *hal_bundle(size_t *len) { *len = 0; return NULL; }
 void hal_link_puts(const char *s) { fputs(s, stdout); }   /* serial only, not the screen */
 
 int hal_getc(void) {

@@ -68,6 +68,19 @@ make run-serial   # terminal only
 
 JNU has no network driver on x86 yet, so there `pkg` gets packages through `jnu-term` instead.
 
+## Live USB (real PCs)
+
+`make iso` builds `yadwos.iso`, a live USB image that boots on BIOS and UEFI PCs (via Limine) with
+all the apps from yadwos-packages on board. Write it to a pendrive (this erases the stick):
+
+```bash
+sudo dd if=yadwos.iso of=/dev/sdX bs=4M conv=fsync
+```
+
+Boot the laptop from USB (turn Secure Boot off). Notes:
+- the built-in keyboard works; on UEFI an external USB keyboard may not (no USB driver yet)
+- no network or disk driver yet on PCs: files live in RAM until you reboot
+
 ## Packages
 
 ```

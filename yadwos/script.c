@@ -19,7 +19,9 @@
 #include "yadwos.h"
 
 #define MAX_LINES 256
-#define NVARS     128
+#ifndef NVARS
+#define NVARS     128   /* the PC build raises this: wide screens need one per column in cmatrix */
+#endif
 #define VNAME     12
 #define VVAL      96
 #define LINE      200

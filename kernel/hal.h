@@ -18,6 +18,7 @@ int         hal_rows(void);          /* screen height in characters */
 #define KEY_BTN_A 0x0E               /* hardware buttons arrive as these key codes */
 #define KEY_BTN_B 0x0F
 int         hal_trygetc(void);       /* a character if one is waiting, else -1 */
+const char *hal_bundle(size_t *len);      /* apps shipped with the boot image (live USB), or NULL */
 void        hal_link_puts(const char *s); /* write to the host link only (serial), not the screen */
 /* persistent storage (key -> blob). Return -1 if the board has none. */
 int         hal_store_save(const char *key, const void *data, size_t len);

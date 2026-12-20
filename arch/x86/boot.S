@@ -1,11 +1,13 @@
 /* JNU x86: Multiboot entry, own GDT, interrupt stubs */
 .set MAGIC,    0x1BADB002
-.set FLAGS,    (1<<0) | (1<<1)
+.set FLAGS,    (1<<0) | (1<<1) | (1<<2)   /* aligned modules, memory info, video mode */
 .set CHECKSUM, -(MAGIC + FLAGS)
 
 .section .multiboot
 .align 4
 .long MAGIC, FLAGS, CHECKSUM
+.long 0, 0, 0, 0, 0          /* load addresses: unused, the kernel is ELF */
+.long 0, 0, 0, 32            /* graphics mode, any size (the bootloader picks native), 32 bpp */
 
 .section .bss
 .align 16
