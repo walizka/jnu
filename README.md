@@ -2,7 +2,7 @@
 
 The next macOS. For now: the kernel (not a cwernel).
 
-Mega lightweight: the whole x86 kernel is **~9 KB of code**, and the same core runs on an **ESP32** (tested on an M5StickC Plus2, with its own on-screen console).
+Mega lightweight: the whole x86 kernel, with a script language and a package manager, is **~17 KB of code**, and the same core runs on an **ESP32** (tested on an M5StickC Plus2, with its own on-screen console).
 
 ```
      _ _   _ _   _    jadwiga@jnu
@@ -15,8 +15,10 @@ Mega lightweight: the whole x86 kernel is **~9 KB of code**, and the same core r
 ## Features
 
 - Portable core in plain C: no libc, no malloc
+- **Package manager** (`pkg`): install apps over the USB/serial link, from this repo or straight from GitHub
+- **JNU Script**: a tiny language for apps (see [packages/README.md](packages/README.md))
 - Shell with command history (Up/Down), Ctrl+C and Ctrl+L
-- Commands: `help`, `neofetch`, `ls`, `cat`, `write`, `rm`, `echo`, `uptime`, `mem`, `uname`, `about`, `clear`, `reboot`, `halt`, `cwernel`
+- Commands: `help`, `neofetch`, `pkg`, `ls`, `cat`, `write`, `rm`, `run`, `echo`, `uptime`, `mem`, `uname`, `about`, `clear`, `reboot`, `halt`, `cwernel`
 - ramfs: a small filesystem in RAM (contents are lost on reboot)
 - ANSI colors everywhere, including VGA and the M5Stick screen
 - x86: own GDT/IDT, PIC, 100 Hz PIT timer, interrupt-driven keyboard, `hlt` when idle (0% CPU), VGA + COM1 console, kernel panic on CPU exceptions
@@ -29,8 +31,8 @@ Mega lightweight: the whole x86 kernel is **~9 KB of code**, and the same core r
 You need `gcc` with `-m32` support and `qemu`.
 
 ```bash
-make run          # VGA window + serial console in your terminal
-make run-serial   # terminal only
+make run          # QEMU window + jnu-term in your terminal (packages work)
+make run-serial   # terminal only, no package server
 ```
 
 ### On an ESP32 / M5StickC Plus2
@@ -43,26 +45,57 @@ tools/jnu-term
 
 `jnu-term` finds the board by itself. Quit with `Ctrl+]`.
 
+## Packages
+
+```
+jadwiga@jnu:~$ pkg list
+  calc         calculator. type things like (2+3)*4
+  countdown    countdown timer. try: countdown 10
+  fortune      prints a random fortune
+  guess        guess the number from 1 to 100
+  hello        says hello. try: hello Jadwiga
+  moo          a cow says something. try: moo hello
+  rps          rock, paper, scissors against JNU
+jadwiga@jnu:~$ pkg install moo
+Downloading moo...
+Installed moo (390 B). Type 'moo' to run it.
+jadwiga@jnu:~$ moo hello
+```
+
+| command | what it does |
+|---|---|
+| `pkg list` | packages you can install |
+| `pkg install <name> [...]` | download and install |
+| `pkg remove <name>` | uninstall |
+| `pkg installed` | what is installed |
+
+Packages come through `jnu-term`: it serves them from `packages/` in this repo, and downloads any it doesn't have from GitHub. Installed apps live in RAM, so they are gone after a reboot (for now).
+
+Want to write your own? See [packages/README.md](packages/README.md).
+
 ## Layout
 
 ```
 kernel/       the core, shared by every platform
-  hal.h       11 functions: all you need to write to port JNU
+  hal.h       13 functions: all you need to write to port JNU
 arch/x86/     PC / QEMU (Multiboot)
 arch/esp32/   ESP32 via ESP-IDF
-tools/        jnu-term (serial terminal), genfont.py (screen font generator)
+packages/     apps you can install with pkg
+tools/        jnu-term (terminal + package server), genfont.py (screen font generator)
 ```
 
 ## Porting
 
-Implement the 11 functions in `kernel/hal.h` (print a character, read a character, clear the screen, a millisecond clock, and so on), call `hal_init()` and then `jnu_main()`.
+Implement the 13 functions in `kernel/hal.h` (print a character, read a character, clear the screen, a millisecond clock, and so on), call `hal_init()` and then `jnu_main()`.
 
 ## Roadmap
 
 - [x] on-screen console for the M5StickC Plus2
 - [ ] multitasking (scheduler)
 - [ ] paging and a memory allocator
-- [ ] a real, persistent filesystem
+- [x] package manager and a script language for apps
+- [ ] a real, persistent filesystem (keep apps after reboot)
+- [ ] Wi-Fi on ESP32: install packages without a computer
 - [ ] graphics, windows, a dock and the rest of "macOS"
 
 ## Credits

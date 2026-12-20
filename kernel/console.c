@@ -12,7 +12,37 @@ void kstrlcpy(char *d, const char *s, size_t n) {
     *d = 0;
 }
 
+void kmemmove(void *d, const void *s, size_t n) {
+    char *dp = d; const char *sp = s;
+    if (dp < sp) while (n--) *dp++ = *sp++;
+    else { dp += n; sp += n; while (n--) *--dp = *--sp; }
+}
+
+int katoi(const char *s, int *ok) {
+    int neg = 0, v = 0, any = 0;
+    while (*s == ' ') s++;
+    if (*s == '-') { neg = 1; s++; }
+    while (*s >= '0' && *s <= '9') { v = v * 10 + (*s++ - '0'); any = 1; }
+    while (*s == ' ') s++;
+    if (ok) *ok = any && !*s;
+    return neg ? -v : v;
+}
+
 void kputs(const char *s) { while (*s) hal_putc(*s++); }
+
+/* one key of push-back, so polling for Ctrl+C does not eat typed keys */
+static int pending = -1;
+int kgetc(void) {
+    if (pending >= 0) { int c = pending; pending = -1; return c; }
+    return hal_getc();
+}
+int kbreak(void) {
+    if (pending >= 0) return 0;
+    int c = hal_trygetc();
+    if (c == 3) return 1;
+    if (c >= 0) pending = c;
+    return 0;
+}
 
 static void kputu(uint32_t v, unsigned base, int width, char pad) {
     char buf[12]; int i = 0;
@@ -67,7 +97,7 @@ void kreadline(char *buf, size_t max) {
     int esc = 0;
     buf[0] = 0;
     for (;;) {
-        int c = hal_getc();
+        int c = kgetc();
         if (esc == 1) { esc = (c == '[') ? 2 : 0; continue; }
         if (esc == 2) {
             esc = 0;

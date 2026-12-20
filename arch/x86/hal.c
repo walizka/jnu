@@ -182,10 +182,18 @@ const char *hal_cpu(void) { const char *p = cpu_name; while (*p == ' ') p++; ret
 uint32_t hal_mem_kb(void) { return mem_kb; }
 int hal_cols(void) { return 80; }
 
+int hal_trygetc(void) {
+    if (ktail != khead) { char c = kbuf[ktail]; ktail = (ktail + 1) % sizeof kbuf; return (uint8_t)c; }
+    if (inb(0x3FD) & 1) return inb(0x3F8);
+    return -1;
+}
+
+void hal_link_puts(const char *s) { while (*s) serial_putc(*s++); }
+
 int hal_getc(void) {
     for (;;) {
-        if (ktail != khead) { char c = kbuf[ktail]; ktail = (ktail + 1) % sizeof kbuf; return c; }
-        if (inb(0x3FD) & 1) return inb(0x3F8);
+        int c = hal_trygetc();
+        if (c >= 0) return c;
         __asm__ volatile("hlt");   /* sleep until the next interrupt: 0% CPU when idle */
     }
 }

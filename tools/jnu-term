@@ -1,16 +1,76 @@
 #!/usr/bin/env python3
-"""jnu-term: talk to JNU on an ESP32 over USB. No dependencies (Python standard library only).
+"""jnu-term: talk to JNU over a serial link, and serve it packages.
 
-usage: jnu-term [port]      (default: first /dev/ttyACM* or /dev/ttyUSB*)
-quit:  Ctrl+]
+usage:
+  jnu-term [port]          connect to a board (default: first /dev/ttyACM* or /dev/ttyUSB*)
+  jnu-term --qemu [elf]    start JNU in QEMU (default: jnu.elf next to the Makefile) and connect
+  jnu-term --mkindex       rebuild packages/index.txt
+
+quit: Ctrl+]
+
+When JNU runs `pkg install <name>`, it asks over the serial link and jnu-term answers
+from the repo's packages/ folder, or downloads the package from GitHub if it is not there.
+No dependencies: Python standard library only.
 """
-import glob, os, select, sys, termios, tty
+import glob, os, re, select, subprocess, sys, termios, time, tty, urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PKG_DIR = ROOT / "packages"
+REMOTE = "https://raw.githubusercontent.com/walizka/jnu/main/packages/"
+
+# ---------- packages ----------
+
+def describe(text):
+    for line in text.splitlines():
+        m = re.match(r"#\s*desc:\s*(.*)", line)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+def build_index():
+    rows = []
+    for f in sorted(PKG_DIR.glob("*.jsh")):
+        rows.append(f"  {f.stem:<12} {describe(f.read_text())}")
+    return "\n".join(rows) + "\n"
+
+def fetch_remote(path):
+    with urllib.request.urlopen(REMOTE + path, timeout=10) as r:
+        return r.read().decode("utf-8", "replace")
+
+def lookup(name):
+    """Return the text to send for a request. A leading '!' means an error message."""
+    try:
+        if name == "index":
+            if PKG_DIR.is_dir():
+                return build_index()
+            return fetch_remote("index.txt")
+        if not re.fullmatch(r"[a-z0-9_-]{1,15}", name):
+            return "!bad package name"
+        local = PKG_DIR / f"{name}.jsh"
+        if local.is_file():
+            return local.read_text()
+        return fetch_remote(f"{name}.jsh")
+    except urllib.error.HTTPError as e:
+        return f"!no package named '{name}'" if e.code == 404 else f"!server error {e.code}"
+    except OSError as e:
+        return f"!could not download: {e}"
+
+def send_package(fd, text):
+    data = text.replace("\r\n", "\n").encode("ascii", "replace")
+    data = data.replace(b"\x02", b"").replace(b"\x03", b"")
+    payload = b"\x02" + data + b"\x03"
+    for i in range(0, len(payload), 64):          # small chunks: tiny boards have small buffers
+        os.write(fd, payload[i:i + 64])
+        time.sleep(0.01)
+
+# ---------- serial ----------
 
 def find_port():
     ports = sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*") + glob.glob("/dev/cu.usbserial*")
                    + glob.glob("/dev/cu.wchusbserial*") + glob.glob("/dev/cu.usbmodem*"))
     if not ports:
-        sys.exit("jnu-term: no ESP32 found. Plug it in over USB.")
+        sys.exit("jnu-term: no board found. Plug it in over USB, or use --qemu.")
     return ports[0]
 
 def open_port(path):
@@ -21,37 +81,102 @@ def open_port(path):
                  f"  Permanent: sudo usermod -aG uucp $USER   (Debian/Ubuntu: dialout), then log out and back in\n"
                  f"  For now:   sudo chmod 666 {path}")
     a = termios.tcgetattr(fd)
-    a[0] = 0                                   # iflag
-    a[1] = 0                                   # oflag
+    a[0] = 0
+    a[1] = 0
     a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
-    a[3] = 0                                   # lflag
+    a[3] = 0
     a[4] = a[5] = termios.B115200
     a[6][termios.VMIN], a[6][termios.VTIME] = 0, 0
     termios.tcsetattr(fd, termios.TCSANOW, a)
     return fd
 
+def start_qemu(elf):
+    elf = Path(elf) if elf else ROOT / "jnu.elf"
+    if not elf.is_file():
+        sys.exit(f"jnu-term: {elf} not found. Run 'make' first.")
+    proc = subprocess.Popen(["qemu-system-i386", "-kernel", str(elf), "-chardev", "pty,id=s0", "-serial", "chardev:s0"],
+                            stderr=subprocess.PIPE, text=True)
+    for line in proc.stderr:
+        m = re.search(r"(/dev/pts/\d+)", line)
+        if m:
+            return proc, m.group(1)
+    sys.exit("jnu-term: QEMU did not start")
+
+# ---------- main loop ----------
+
+class Filter:
+    """Pass device output through, but pull out ESC _ JNU ... ESC \\ requests."""
+    def __init__(self):
+        self.buf = b""
+
+    def feed(self, data):
+        self.buf += data
+        out, requests = b"", []
+        while True:
+            i = self.buf.find(b"\x1b_")
+            if i < 0:
+                # keep a lone trailing ESC: it may start a request
+                if self.buf.endswith(b"\x1b"):
+                    out += self.buf[:-1]; self.buf = b"\x1b"
+                else:
+                    out += self.buf; self.buf = b""
+                return out, requests
+            out += self.buf[:i]
+            j = self.buf.find(b"\x1b\\", i)
+            if j < 0:
+                self.buf = self.buf[i:]
+                return out, requests
+            requests.append(self.buf[i + 2:j].decode("ascii", "replace"))
+            self.buf = self.buf[j + 2:]
+
 def main():
-    port = sys.argv[1] if len(sys.argv) > 1 else find_port()
+    args = sys.argv[1:]
+    if args and args[0] == "--mkindex":
+        (PKG_DIR / "index.txt").write_text(build_index())
+        print(f"wrote {PKG_DIR / 'index.txt'}")
+        return
+    qemu = None
+    if args and args[0] == "--qemu":
+        qemu, port = start_qemu(args[1] if len(args) > 1 else None)
+    else:
+        port = args[0] if args else find_port()
     fd = open_port(port)
-    print(f"\033[1;33mjnu-term\033[0m: connected to {port}. Quit: Ctrl+]\r")
-    os.write(fd, b"\r")                        # show the prompt
+    out = sys.stdout.fileno()
+    os.write(out, f"\033[1;33mjnu-term\033[0m: connected to {port}. Quit: Ctrl+]\r\n".encode())
+    if not qemu:
+        os.write(fd, b"\r")                        # show the prompt
     stdin = sys.stdin.fileno()
     old = termios.tcgetattr(stdin)
     tty.setraw(stdin)
+    filt = Filter()
     try:
         while True:
-            r, _, _ = select.select([fd, stdin], [], [])
+            r, _, _ = select.select([fd, stdin], [], [], 0.5)
+            if qemu and qemu.poll() is not None:
+                break
             if fd in r:
-                try: data = os.read(fd, 4096)
-                except BlockingIOError: data = b""
-                except OSError: print("\r\njnu-term: device disconnected\r"); break
-                os.write(sys.stdout.fileno(), data)
+                try:
+                    data = os.read(fd, 4096)
+                except BlockingIOError:
+                    data = b""
+                except OSError:
+                    os.write(out, b"\r\njnu-term: device disconnected\r\n")
+                    break
+                shown, requests = filt.feed(data)
+                os.write(out, shown)
+                for req in requests:
+                    m = re.fullmatch(r"JNU GET (\S+)", req)
+                    if m:
+                        send_package(fd, lookup(m.group(1)))
             if stdin in r:
                 data = os.read(stdin, 1024)
-                if b"\x1d" in data: break      # Ctrl+]
+                if b"\x1d" in data:                # Ctrl+]
+                    break
                 os.write(fd, data)
     finally:
         termios.tcsetattr(stdin, termios.TCSADRAIN, old)
+        if qemu:
+            qemu.terminate()
         print("\r\njnu-term: bye!")
 
 if __name__ == "__main__":

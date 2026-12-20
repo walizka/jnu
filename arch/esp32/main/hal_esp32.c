@@ -4,6 +4,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
+#include "driver/uart.h"
+#include "driver/uart_vfs.h"
 #include "esp_system.h"
 #include "esp_chip_info.h"
 #include "esp_timer.h"
@@ -20,6 +22,9 @@ void hal_init(void) {
     gpio_set_level(PIN_HOLD, 1);
     gpio_set_direction(PIN_BTN_A, GPIO_MODE_INPUT);
     gpio_set_direction(PIN_BTN_B, GPIO_MODE_INPUT);
+    /* UART driver with a 4 KB receive buffer, so package downloads don't drop bytes */
+    uart_driver_install(UART_NUM_0, 4096, 0, 0, NULL, 0);
+    uart_vfs_dev_use_driver(UART_NUM_0);
     setvbuf(stdout, NULL, _IONBF, 0);
     lcd_console_init();
 }
@@ -44,17 +49,25 @@ const char *hal_cpu(void) {
 static const char *inject;
 static int btn_a_prev = 1, btn_b_prev = 1;
 
+int hal_trygetc(void) {
+    uint8_t c;
+    if (uart_read_bytes(UART_NUM_0, &c, 1, 0) == 1) return c;
+    vTaskDelay(1);                       /* nothing waiting: yield so the watchdog stays happy */
+    return -1;
+}
+
+void hal_link_puts(const char *s) { fputs(s, stdout); }   /* serial only, not the screen */
+
 int hal_getc(void) {
     lcd_console_flush();
     for (;;) {
         if (inject && *inject) return *inject++;
-        int c = fgetc(stdin);
-        if (c != EOF) return c;
+        uint8_t c;
+        if (uart_read_bytes(UART_NUM_0, &c, 1, pdMS_TO_TICKS(10)) == 1) return c;
         int a = gpio_get_level(PIN_BTN_A), b = gpio_get_level(PIN_BTN_B);
         if (!a && btn_a_prev) inject = "neofetch\r";
         if (!b && btn_b_prev) inject = "clear\r";
         btn_a_prev = a; btn_b_prev = b;
-        vTaskDelay(pdMS_TO_TICKS(10));   /* yield the CPU */
     }
 }
 
