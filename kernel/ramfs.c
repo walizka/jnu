@@ -1,4 +1,4 @@
-/* ramfs — płaski system plików w RAM. ~4.5 KB, zero malloca. */
+/* ramfs: a flat filesystem in RAM. ~4.5 KB, no malloc. */
 #include "jnu.h"
 
 static struct { char name[FS_NAME_LEN]; char data[FS_DATA_LEN]; int used; } files[FS_MAX_FILES];
@@ -32,10 +32,10 @@ void fs_ls(void) {
     int n = 0;
     for (int i = 0; i < FS_MAX_FILES; i++)
         if (files[i].used) { kprintf("  %16s %3u B\n", files[i].name, (uint32_t)kstrlen(files[i].data)); n++; }
-    if (!n) kputs("  (pusto)\n");
+    if (!n) kputs("  (empty)\n");
 }
 
 void fs_init(void) {
-    fs_write("readme.txt", "JNU - Jadwiga is Not Unix. Kernel, nie cwernel.");
-    fs_write("motd", "Mega lightweight, mega zajebiste.");
+    fs_write("readme.txt", "JNU - Jadwiga is Not Unix. A kernel, not a cwernel. Type 'help'.");
+    fs_write("motd", "Mega lightweight, mega awesome.");
 }

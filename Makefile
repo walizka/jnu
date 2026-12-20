@@ -1,4 +1,4 @@
-# JNU — budowanie portu x86 (port ESP32: patrz arch/esp32/README.md)
+# JNU: builds the x86 port (ESP32 port: see arch/esp32/README.md)
 CC      = gcc
 CFLAGS  = -m32 -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -Os -Wall -Wextra -Ikernel
 LDFLAGS = -m32 -nostdlib -no-pie -Wl,--build-id=none -T arch/x86/linker.ld

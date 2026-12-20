@@ -1,5 +1,5 @@
-/* JNU HAL dla ESP32 przez ESP-IDF. Konsola = UART/USB + ekran (jeśli płytka go ma).
- * Na M5StickC Plus2: ekran ST7789, przycisk A = neofetch, B = clear. */
+/* JNU HAL for ESP32 via ESP-IDF. Console = UART/USB + screen.
+ * On M5StickC Plus2: ST7789 screen, button A = neofetch, B = clear. */
 #include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -11,7 +11,7 @@
 #include "jnu.h"
 #include "lcd_console.h"
 
-#define PIN_HOLD  4    /* M5StickC Plus2: trzymaj zasilanie z baterii */
+#define PIN_HOLD  4    /* M5StickC Plus2: keep battery power on */
 #define PIN_BTN_A 37
 #define PIN_BTN_B 39
 
@@ -36,11 +36,11 @@ const char *hal_cpu(void) {
     static char buf[48];
     esp_chip_info_t ci;
     esp_chip_info(&ci);
-    snprintf(buf, sizeof buf, "%s %d rdz. rev%d", CONFIG_IDF_TARGET, ci.cores, ci.revision);
+    snprintf(buf, sizeof buf, "%s, %d cores, rev%d", CONFIG_IDF_TARGET, ci.cores, ci.revision);
     return buf;
 }
 
-/* przycisk -> wpisana komenda */
+/* button -> typed command */
 static const char *inject;
 static int btn_a_prev = 1, btn_b_prev = 1;
 
@@ -54,7 +54,7 @@ int hal_getc(void) {
         if (!a && btn_a_prev) inject = "neofetch\r";
         if (!b && btn_b_prev) inject = "clear\r";
         btn_a_prev = a; btn_b_prev = b;
-        vTaskDelay(pdMS_TO_TICKS(10));   /* oddaj CPU */
+        vTaskDelay(pdMS_TO_TICKS(10));   /* yield the CPU */
     }
 }
 

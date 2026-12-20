@@ -1,10 +1,10 @@
-/* JNU HAL dla x86 (i686): VGA + COM1, klawiatura PS/2 na IRQ1, PIT 100 Hz na IRQ0. */
+/* JNU HAL for x86 (i686): VGA + COM1, PS/2 keyboard on IRQ1, 100 Hz PIT on IRQ0. */
 #include "../../kernel/jnu.h"
 
 static inline void outb(uint16_t p, uint8_t v) { __asm__ volatile("outb %0,%1" :: "a"(v), "Nd"(p)); }
 static inline uint8_t inb(uint16_t p) { uint8_t v; __asm__ volatile("inb %1,%0" : "=a"(v) : "Nd"(p)); return v; }
 
-/* ---------- VGA z mini-parserem ANSI ---------- */
+/* ---------- VGA with a tiny ANSI parser ---------- */
 #define W 80
 #define H 25
 static volatile uint16_t *const vga = (uint16_t *)0xB8000;
@@ -31,7 +31,7 @@ static void vga_raw(char c) {
         row = H - 1;
     }
 }
-/* ANSI kolory → VGA (0=czarny,1=czerw,2=ziel,3=zolty,4=nieb,5=mag,6=cyjan,7=bialy) */
+/* ANSI colors -> VGA (0=black,1=red,2=green,3=yellow,4=blue,5=magenta,6=cyan,7=white) */
 static const uint8_t ansi2vga[8] = {0, 4, 2, 6, 1, 5, 3, 7};
 static int esc_state, esc_val, esc_bold;
 static void ansi_param(void) {
@@ -84,25 +84,42 @@ static const char keymap_shift[58] = {
     0, '|','Z','X','C','V','B','N','M','<','>','?', 0, '*', 0, ' ',
 };
 
+static void kpush(char c) {
+    uint8_t next = (khead + 1) % sizeof kbuf;
+    if (next != ktail) { kbuf[khead] = c; khead = next; }
+}
+
+static int ctrl, ext;
 static void kbd_irq(void) {
     uint8_t sc = inb(0x60);
+    if (sc == 0xE0) { ext = 1; return; }
+    if (ext) {                                   /* extended keys: arrows */
+        ext = 0;
+        if (sc == 0x48) { kpush(033); kpush('['); kpush('A'); }
+        else if (sc == 0x50) { kpush(033); kpush('['); kpush('B'); }
+        else if (sc == 0x1D) ctrl = 1;          /* right Ctrl */
+        else if (sc == 0x9D) ctrl = 0;
+        return;
+    }
     if (sc == 0x2A || sc == 0x36) { shift = 1; return; }
     if (sc == 0xAA || sc == 0xB6) { shift = 0; return; }
+    if (sc == 0x1D) { ctrl = 1; return; }
+    if (sc == 0x9D) { ctrl = 0; return; }
     if (sc & 0x80 || sc >= 58) return;
     char c = shift ? keymap_shift[sc] : keymap[sc];
-    uint8_t next = (khead + 1) % sizeof kbuf;
-    if (c && next != ktail) { kbuf[khead] = c; khead = next; }
+    if (ctrl && c >= 'a' && c <= 'z') c &= 0x1f;  /* Ctrl+C, Ctrl+L... */
+    if (c) kpush(c);
 }
 
 static const char *exc_names[] = {
-    "dzielenie przez zero", "debug", "NMI", "breakpoint", "overflow", "bound",
-    "zla instrukcja", "brak FPU", "double fault", "?", "zly TSS", "brak segmentu",
+    "divide by zero", "debug", "NMI", "breakpoint", "overflow", "bound",
+    "invalid opcode", "no FPU", "double fault", "?", "invalid TSS", "segment not present",
     "stack fault", "general protection", "page fault",
 };
 
 void isr_dispatch(uint32_t vec, uint32_t err) {
     if (vec < 32) {
-        kprintf("\n\033[1;31mKERNEL PANIC: wyjatek %u (%s), err=%x\033[0m\n",
+        kprintf("\n\033[1;31mKERNEL PANIC: exception %u (%s), err=%x\033[0m\n",
                 vec, vec < 15 ? exc_names[vec] : "?", err);
         hal_halt();
     }
@@ -119,7 +136,7 @@ static void idt_init(void) {
     struct { uint16_t lim; uint32_t base; } __attribute__((packed)) p = { sizeof idt - 1, (uint32_t)idt };
     __asm__ volatile("lidt %0" :: "m"(p));
 
-    /* PIC: przemapuj IRQ0-15 na 32-47, wpuść tylko IRQ0 i IRQ1 */
+    /* PIC: remap IRQ0-15 to 32-47, unmask only IRQ0 and IRQ1 */
     outb(0x20, 0x11); outb(0xA0, 0x11);
     outb(0x21, 32);   outb(0xA1, 40);
     outb(0x21, 4);    outb(0xA1, 2);
@@ -169,7 +186,7 @@ int hal_getc(void) {
     for (;;) {
         if (ktail != khead) { char c = kbuf[ktail]; ktail = (ktail + 1) % sizeof kbuf; return c; }
         if (inb(0x3FD) & 1) return inb(0x3F8);
-        __asm__ volatile("hlt");   /* śpij do następnego przerwania — 0% CPU na idle */
+        __asm__ volatile("hlt");   /* sleep until the next interrupt: 0% CPU when idle */
     }
 }
 
@@ -180,7 +197,7 @@ void hal_reboot(void) {
 }
 void hal_halt(void) { for (;;) __asm__ volatile("cli; hlt"); }
 
-/* wejście z boot.S */
+/* entry from boot.S */
 struct mb_info { uint32_t flags, mem_lower, mem_upper; };
 void x86_entry(uint32_t magic, struct mb_info *mbi) {
     if (magic == 0x2BADB002 && (mbi->flags & 1)) mem_kb = mbi->mem_lower + mbi->mem_upper;

@@ -1,4 +1,4 @@
-/* JNU x86: wejście Multiboot, własny GDT, stuby przerwań */
+/* JNU x86: Multiboot entry, own GDT, interrupt stubs */
 .set MAGIC,    0x1BADB002
 .set FLAGS,    (1<<0) | (1<<1)
 .set CHECKSUM, -(MAGIC + FLAGS)
@@ -39,7 +39,7 @@ _start:
     hlt
     jmp 2b
 
-/* stuby: wektory 0..47 → isr_common → isr_dispatch(vec, err) */
+/* stubs: vectors 0..47 -> isr_common -> isr_dispatch(vec, err) */
 .macro ISR n
 isr\n:
     .if (\n == 8 || (\n >= 10 && \n <= 14) || \n == 17)
@@ -59,7 +59,7 @@ isr\n:
 isr_common:
     pusha
     push 36(%esp)          /* err */
-    push 36(%esp)          /* vec (przesunięty o push) */
+    push 36(%esp)          /* vec (shifted by the push) */
     call isr_dispatch
     add $8, %esp
     popa

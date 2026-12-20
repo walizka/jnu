@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""jnu-term — terminal do JNU na ESP32 przez USB. Zero zależności (sama biblioteka standardowa).
+"""jnu-term: talk to JNU on an ESP32 over USB. No dependencies (Python standard library only).
 
-uzycie: jnu-term [port]      (domyślnie: pierwszy /dev/ttyACM* albo /dev/ttyUSB*)
-wyjście: Ctrl+]
+usage: jnu-term [port]      (default: first /dev/ttyACM* or /dev/ttyUSB*)
+quit:  Ctrl+]
 """
 import glob, os, select, sys, termios, tty
 
@@ -10,16 +10,16 @@ def find_port():
     ports = sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*") + glob.glob("/dev/cu.usbserial*")
                    + glob.glob("/dev/cu.wchusbserial*") + glob.glob("/dev/cu.usbmodem*"))
     if not ports:
-        sys.exit("jnu-term: nie widze zadnego ESP32. Podlacz go przez USB.")
+        sys.exit("jnu-term: no ESP32 found. Plug it in over USB.")
     return ports[0]
 
 def open_port(path):
     try:
         fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     except PermissionError:
-        sys.exit(f"jnu-term: brak dostepu do {path}.\n"
-                 f"  Na stale: sudo usermod -aG uucp $USER   (Debian/Ubuntu: dialout), potem przeloguj sie\n"
-                 f"  Na teraz: sudo chmod 666 {path}")
+        sys.exit(f"jnu-term: permission denied for {path}.\n"
+                 f"  Permanent: sudo usermod -aG uucp $USER   (Debian/Ubuntu: dialout), then log out and back in\n"
+                 f"  For now:   sudo chmod 666 {path}")
     a = termios.tcgetattr(fd)
     a[0] = 0                                   # iflag
     a[1] = 0                                   # oflag
@@ -33,8 +33,8 @@ def open_port(path):
 def main():
     port = sys.argv[1] if len(sys.argv) > 1 else find_port()
     fd = open_port(port)
-    print(f"\033[1;33mjnu-term\033[0m: polaczono z {port}. Wyjscie: Ctrl+]\r")
-    os.write(fd, b"\r")                        # pokaż prompt
+    print(f"\033[1;33mjnu-term\033[0m: connected to {port}. Quit: Ctrl+]\r")
+    os.write(fd, b"\r")                        # show the prompt
     stdin = sys.stdin.fileno()
     old = termios.tcgetattr(stdin)
     tty.setraw(stdin)
@@ -44,7 +44,7 @@ def main():
             if fd in r:
                 try: data = os.read(fd, 4096)
                 except BlockingIOError: data = b""
-                except OSError: print("\r\njnu-term: urzadzenie odlaczone\r"); break
+                except OSError: print("\r\njnu-term: device disconnected\r"); break
                 os.write(sys.stdout.fileno(), data)
             if stdin in r:
                 data = os.read(stdin, 1024)
@@ -52,7 +52,7 @@ def main():
                 os.write(fd, data)
     finally:
         termios.tcsetattr(stdin, termios.TCSADRAIN, old)
-        print("\r\njnu-term: pa!")
+        print("\r\njnu-term: bye!")
 
 if __name__ == "__main__":
     main()

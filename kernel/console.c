@@ -21,7 +21,7 @@ static void kputu(uint32_t v, unsigned base, int width, char pad) {
     while (i) hal_putc(buf[--i]);
 }
 
-/* minimalny printf: %s %c %d %u %x %%, szerokość np. %3d / %08x */
+/* tiny printf: %s %c %d %u %x %%, with width, e.g. %3d / %08x / %-10s style via %10s */
 void kprintf(const char *fmt, ...) {
     va_list ap; va_start(ap, fmt);
     for (; *fmt; fmt++) {
@@ -48,15 +48,50 @@ void kprintf(const char *fmt, ...) {
     va_end(ap);
 }
 
+/* ---------- line editor with history (Up/Down arrows) ---------- */
+#define HIST 8
+#define LINE 128
+static char history[HIST][LINE];
+static int hist_count;
+
+static void replace_line(char *buf, size_t *n, const char *with, size_t max) {
+    while (*n) { kputs("\b \b"); (*n)--; }
+    kstrlcpy(buf, with, max);
+    *n = kstrlen(buf);
+    kputs(buf);
+}
+
 void kreadline(char *buf, size_t max) {
     size_t n = 0;
+    int hpos = hist_count;          /* hist_count = "the new line being typed" */
+    int esc = 0;
+    buf[0] = 0;
     for (;;) {
         int c = hal_getc();
-        if (c == '\r' || c == '\n') { kputs("\n"); buf[n] = 0; return; }
-        if (c == '\b' || c == 0x7f) {
-            if (n) { n--; kputs("\b \b"); }
+        if (esc == 1) { esc = (c == '[') ? 2 : 0; continue; }
+        if (esc == 2) {
+            esc = 0;
+            int oldest = hist_count > HIST ? hist_count - HIST : 0;
+            if (c == 'A' && hpos > oldest) {
+                hpos--; replace_line(buf, &n, history[hpos % HIST], max);
+            } else if (c == 'B' && hpos < hist_count) {
+                hpos++; replace_line(buf, &n, hpos == hist_count ? "" : history[hpos % HIST], max);
+            }
             continue;
         }
-        if (n + 1 < max && c >= ' ' && c < 0x7f) { buf[n++] = (char)c; hal_putc((char)c); }
+        if (c == 033) { esc = 1; continue; }
+        if (c == '\r' || c == '\n') {
+            kputs("\n"); buf[n] = 0;
+            if (n && (hist_count == 0 || !kstreq(history[(hist_count - 1) % HIST], buf)))
+                kstrlcpy(history[hist_count++ % HIST], buf, LINE);
+            return;
+        }
+        if (c == 3) { kputs("^C\n"); n = 0; buf[0] = 0; return; }   /* Ctrl+C */
+        if (c == 0x0c) { hal_clear(); return; }                     /* Ctrl+L */
+        if (c == '\b' || c == 0x7f) {
+            if (n) { n--; buf[n] = 0; kputs("\b \b"); }
+            continue;
+        }
+        if (n + 1 < max && c >= ' ' && c < 0x7f) { buf[n++] = (char)c; buf[n] = 0; hal_putc((char)c); }
     }
 }

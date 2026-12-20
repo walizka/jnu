@@ -26,5 +26,5 @@ void        fs_init(void);
 /* shell.c */
 void shell_run(void);
 
-/* kmain.c — wywoływane przez port po hal_init() */
+/* kmain.c: called by the port after hal_init() */
 void jnu_main(void);

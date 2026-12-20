@@ -1,6 +1,6 @@
-/* Konsola tekstowa JNU na ekranie ST7789 (M5StickC Plus2: 240x135, poziomo).
- * 40x12 znaków, czcionka 6x11, kolory ANSI, kursor. Ramka w RAM, wysyłane są
- * tylko zmienione wiersze, i to dopiero gdy system czeka na klawisz. */
+/* JNU text console on an ST7789 screen (M5StickC Plus2: 240x135, landscape).
+ * 40x12 characters, 6x11 font, ANSI colors, cursor. Framebuffer in RAM; only
+ * changed rows are sent, and only when the system waits for a key. */
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -13,7 +13,7 @@
 #include "lcd_console.h"
 #include "font6x11.h"
 
-/* piny M5StickC Plus2 */
+/* M5StickC Plus2 pins */
 #define PIN_MOSI 15
 #define PIN_SCLK 13
 #define PIN_CS    5
@@ -28,7 +28,7 @@
 #define COLS (LCD_W / FONT_W)   /* 40 */
 #define ROWS (LCD_H / FONT_H)   /* 12 */
 
-/* RGB565 z zamienionymi bajtami (ST7789 chce big-endian) */
+/* RGB565 byte-swapped (ST7789 wants big-endian) */
 #define RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 #define SWAP(c) ((uint16_t)(((c) >> 8) | ((c) << 8)))
 static const uint16_t palette[16] = {
@@ -106,7 +106,7 @@ static void raw_putc(char c) {
     if (cy == ROWS) scroll();
 }
 
-/* mini-parser ANSI: ESC [ n ; n m / 2J / H */
+/* tiny ANSI parser: ESC [ n ; n m / 2J / H */
 static int esc, esc_val;
 static void ansi_param(void) {
     if (esc_val == 0) { fg = 7; bold = 0; }
@@ -128,7 +128,7 @@ void lcd_console_putc(char c) {
 }
 
 void lcd_console_flush(void) {
-    if (!cursor_drawn && cx < COLS) {          /* kursor: kreska pod znakiem */
+    if (!cursor_drawn && cx < COLS) {          /* cursor: bar under the cell */
         uint16_t col = SWAP(palette[10]);
         for (int y = FONT_H - 2; y < FONT_H; y++)
             for (int x = 0; x < FONT_W; x++) fb[(cy * FONT_H + y) * LCD_W + cx * FONT_W + x] = col;
