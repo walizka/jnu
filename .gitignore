@@ -1,0 +1,5 @@
+*.o
+jnu.elf
+arch/esp32/build/
+arch/esp32/sdkconfig
+arch/esp32/sdkconfig.old
