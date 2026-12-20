@@ -1,7 +1,7 @@
-# JNU on ESP32
+# yadwOS + JNU on ESP32
 
 Built with ESP-IDF v5.x. Runs on any ESP32 (ESP32, S2, S3, C3, C6...).
-On the **M5StickC Plus2** it also drives the screen and buttons.
+On the **M5StickC Plus2** it also drives the screen and buttons. Wi-Fi works on every ESP32.
 
 ## Build and flash
 
@@ -28,6 +28,9 @@ On the M5StickC Plus2:
 - button **A** (big, front) runs `neofetch`
 - button **B** (side) runs `clear`
 - the screen is a 40x12 color console
+
+Wi-Fi: run `wifi connect` once. The network is remembered, and `pkg` then installs apps straight
+from the internet. Boards with PSRAM (like the M5StickC Plus2) use it automatically.
 
 Files and installed apps are saved in their own 256 KB flash partition (`jnufs`, see
 `partitions.csv`), so they survive reboots and power-offs. Flashing a new JNU keeps them.

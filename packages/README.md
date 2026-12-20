@@ -1,19 +1,19 @@
-# JNU packages
+# yadwOS packages
 
-Every `.jsh` file here is an app you can install on JNU:
+Every `.jsh` file here is an app you can install on yadwOS:
 
 ```
 pkg install <name>
 ```
 
-`jnu-term` serves these files to the device. If a package isn't in your local copy,
-it downloads it from this folder on GitHub.
+This folder is the default package repository: devices with Wi-Fi download straight from it on GitHub.
+Without Wi-Fi, `jnu-term` serves the same files over the USB cable.
 
 ## Writing a package
 
 1. Create `packages/<name>.jsh` (lowercase letters, digits, `-` and `_`; up to 15 characters).
 2. Put a description on a `# desc:` line. `pkg list` shows it.
-3. Run `tools/jnu-term --mkindex` to refresh `index.txt` (used when packages come from GitHub).
+3. Run `tools/jnu-term --mkindex` to refresh `index.txt`, and push it to GitHub.
 4. On the device: `pkg install <name>`, then type `<name>` to run it.
 
 You can also test a script without packaging it: `write` it into a file and `run <file>`.

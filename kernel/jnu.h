@@ -1,12 +1,14 @@
 #pragma once
 #include "hal.h"
 
-#define JNU_VERSION "0.2"
+/* JNU: the kernel. Console, filesystem, hardware (through hal.h). */
+#define JNU_VERSION "0.3"
 
 /* console.c */
 void kputs(const char *s);
 void kprintf(const char *fmt, ...);
 void kreadline(char *buf, size_t max);
+void kreadline_secret(char *buf, size_t max);   /* shows * instead of the text */
 int  kgetc(void);              /* blocking read (honors a pushed-back key) */
 int  kbreak(void);             /* non-blocking: 1 if Ctrl+C was pressed */
 
@@ -33,15 +35,8 @@ uint32_t    fs_free(void);
 void        fs_init(void);
 void        fs_wipe(void);           /* delete everything, restore defaults */
 
-/* script.c: JNU Script interpreter */
-int script_run(const char *src, const char *args);
-
-/* pkg.c: package manager */
-void pkg_cmd(char *args);
-
-/* shell.c */
-void shell_exec(char *line);
-void shell_run(void);
-
-/* kmain.c: called by the port after hal_init() */
+/* kmain.c: called by the port after hal_start(). Boots the kernel, then the OS. */
 void jnu_main(void);
+
+/* the OS on top of the kernel provides this (like launchd on XNU) */
+void os_main(void);

@@ -1,18 +1,36 @@
-/* pkg: the JNU package manager.
+/* pkg: the yadwOS package manager.
  *
- * Packages are JNU Script apps. They come from the host the device is plugged
- * into: tools/jnu-term serves them from the repo's packages/ folder, or
- * downloads them from GitHub. Over the serial link:
+ * Packages are JNU Script apps in an online repository: a folder of <name>.jsh
+ * files plus index.txt, served over HTTPS. The default is this project's
+ * packages/ folder on GitHub; 'pkg repo <url>' picks another one.
  *
+ * With no network (e.g. x86 in QEMU), pkg asks the computer on the serial link
+ * instead: tools/jnu-term answers with the same files.
  *   device -> host:  ESC _ JNU GET <name> ESC \     (an APC escape: terminals ignore it)
  *   host -> device:  STX <data> ETX                 (data starting with '!' is an error)
  */
-#include "jnu.h"
+#include "yadwos.h"
 
 #define PKG_MAX 8192
+#define DEFAULT_REPO "https://raw.githubusercontent.com/walizka/jnu/main/packages/"
 static char buf[PKG_MAX];
+static char repo[160];
 
-static int fetch(const char *name) {
+static const char *repo_url(void) {
+    if (!repo[0]) {
+        int n = hal_store_load("pkg_repo", repo, sizeof repo - 1);
+        if (n > 0) repo[n] = 0; else kstrlcpy(repo, DEFAULT_REPO, sizeof repo);
+    }
+    return repo;
+}
+
+static void append(char *d, const char *s, size_t max) {
+    size_t n = kstrlen(d);
+    while (*s && n + 1 < max) d[n++] = *s++;
+    d[n] = 0;
+}
+
+static int fetch_link(const char *name) {
     hal_link_puts("\033_JNU GET ");
     hal_link_puts(name);
     hal_link_puts("\033\\");
@@ -44,6 +62,24 @@ static int fetch(const char *name) {
     buf[n] = 0;
     if (buf[0] == '!') { kprintf("pkg: %s\n", buf + 1); return -1; }
     return (int)n;
+}
+
+/* internet first, then the serial link */
+static int fetch(const char *name) {
+    char url[200];
+    kstrlcpy(url, repo_url(), sizeof url);
+    append(url, kstreq(name, "index") ? "index.txt" : name, sizeof url);
+    if (!kstreq(name, "index")) append(url, ".jsh", sizeof url);
+
+    int n = hal_net_get(url, buf, PKG_MAX - 1);
+    if (n >= 0) {
+        buf[n] = 0;
+        if (n == PKG_MAX - 1) { kputs("pkg: package too big\n"); return -1; }
+        return n;
+    }
+    if (n == -404) { kprintf("pkg: no package named '%s'\n", name); return -1; }
+    if (n == -2)   { kputs("pkg: download failed (network error)\n"); return -1; }
+    return fetch_link(name);                     /* -1: no network here */
 }
 
 static int valid_name(const char *s) {
@@ -91,11 +127,20 @@ void pkg_cmd(char *args) {
         else { fs_rm(args); kprintf("Removed %s\n", args); }
     } else if (kstreq(sub, "installed")) {
         list_installed();
+    } else if (kstreq(sub, "repo")) {
+        if (*args) {
+            if (kstreq(args, "default")) args = DEFAULT_REPO;
+            kstrlcpy(repo, args, sizeof repo - 1);
+            if (repo[kstrlen(repo) - 1] != '/') append(repo, "/", sizeof repo);
+            hal_store_save("pkg_repo", repo, kstrlen(repo));
+        }
+        kprintf("Repository: %s\n", repo_url());
     } else {
         kputs("usage:\n"
               "  pkg list              packages you can install\n"
               "  pkg install <name>    download and install\n"
               "  pkg remove <name>     uninstall\n"
-              "  pkg installed         what is installed\n");
+              "  pkg installed         what is installed\n"
+              "  pkg repo [url]        show or change the repository\n");
     }
 }

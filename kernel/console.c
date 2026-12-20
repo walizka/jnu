@@ -67,8 +67,12 @@ void kprintf(const char *fmt, ...) {
                     break; }
         case 'c': hal_putc((char)va_arg(ap, int)); break;
         case 'd': { int v = va_arg(ap, int);
-                    if (v < 0) { hal_putc('-'); v = -v; }
-                    kputu((uint32_t)v, 10, width, pad); break; }
+                    if (v >= 0) { kputu((uint32_t)v, 10, width, pad); break; }
+                    uint32_t u = -(uint32_t)v; int digits = 1;
+                    for (uint32_t t = u; t >= 10; t /= 10) digits++;
+                    for (int i = digits + 1; i < width; i++) hal_putc(' ');
+                    hal_putc('-');
+                    kputu(u, 10, 0, ' '); break; }
         case 'u': kputu(va_arg(ap, uint32_t), 10, width, pad); break;
         case 'x': kputu(va_arg(ap, uint32_t), 16, width, pad); break;
         case '%': hal_putc('%'); break;
@@ -89,6 +93,14 @@ static void replace_line(char *buf, size_t *n, const char *with, size_t max) {
     kstrlcpy(buf, with, max);
     *n = kstrlen(buf);
     kputs(buf);
+}
+
+static int secret_mode;
+
+void kreadline_secret(char *buf, size_t max) {
+    secret_mode = 1;
+    kreadline(buf, max);
+    secret_mode = 0;
 }
 
 void kreadline(char *buf, size_t max) {
@@ -112,7 +124,7 @@ void kreadline(char *buf, size_t max) {
         if (c == 033) { esc = 1; continue; }
         if (c == '\r' || c == '\n') {
             kputs("\n"); buf[n] = 0;
-            if (n && (hist_count == 0 || !kstreq(history[(hist_count - 1) % HIST], buf)))
+            if (n && !secret_mode && (hist_count == 0 || !kstreq(history[(hist_count - 1) % HIST], buf)))
                 kstrlcpy(history[hist_count++ % HIST], buf, LINE);
             return;
         }
@@ -122,6 +134,6 @@ void kreadline(char *buf, size_t max) {
             if (n) { n--; buf[n] = 0; kputs("\b \b"); }
             continue;
         }
-        if (n + 1 < max && c >= ' ' && c < 0x7f) { buf[n++] = (char)c; buf[n] = 0; hal_putc((char)c); }
+        if (n + 1 < max && c >= ' ' && c < 0x7f) { buf[n++] = (char)c; buf[n] = 0; hal_putc(secret_mode ? '*' : (char)c); }
     }
 }

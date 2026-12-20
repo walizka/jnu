@@ -172,7 +172,7 @@ static void cpu_detect(void) {
     }
 }
 
-void hal_init(void) { serial_init(); cpu_detect(); idt_init(); }
+void hal_start(void) { serial_init(); cpu_detect(); idt_init(); }
 void hal_putc(char c) { if (c == '\n') serial_putc('\r'); serial_putc(c); vga_putc(c); }
 void hal_clear(void) { hal_putc(033); hal_putc('['); hal_putc('2'); hal_putc('J');
                        hal_putc(033); hal_putc('['); hal_putc('H'); }
@@ -189,6 +189,10 @@ int hal_trygetc(void) {
 }
 
 void hal_link_puts(const char *s) { while (*s) serial_putc(*s++); }
+
+/* no network card driver yet */
+int hal_net_get(const char *url, char *buf, size_t max) { (void)url; (void)buf; (void)max; return -1; }
+void hal_wifi_cmd(char *args) { (void)args; kputs("wifi: this computer has no Wi-Fi driver in JNU yet\n"); }
 
 /* no disk driver yet: files live in RAM only */
 int hal_store_save(const char *key, const void *data, size_t len) { (void)key; (void)data; (void)len; return -1; }
@@ -213,6 +217,6 @@ void hal_halt(void) { for (;;) __asm__ volatile("cli; hlt"); }
 struct mb_info { uint32_t flags, mem_lower, mem_upper; };
 void x86_entry(uint32_t magic, struct mb_info *mbi) {
     if (magic == 0x2BADB002 && (mbi->flags & 1)) mem_kb = mbi->mem_lower + mbi->mem_upper;
-    hal_init();
+    hal_start();
     jnu_main();
 }

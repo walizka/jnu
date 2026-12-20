@@ -11,7 +11,7 @@
  *
  * $var is replaced by its value everywhere. In 'let', bare names are variables.
  * $args holds what was typed after the app name. Ctrl+C stops a script. */
-#include "jnu.h"
+#include "yadwos.h"
 
 #define MAX_LINES 256
 #define NVARS     32

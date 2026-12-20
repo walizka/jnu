@@ -46,7 +46,10 @@ int hal_store_load(const char *key, void *buf, size_t max) {
     return e == ESP_OK ? (int)len : -1;
 }
 
-void hal_init(void) {
+void net_init(void);
+
+void hal_start(void) {
+    nvs_flash_init();                     /* default partition: Wi-Fi settings */
     store_init();
     gpio_set_direction(PIN_HOLD, GPIO_MODE_OUTPUT);
     gpio_set_level(PIN_HOLD, 1);
@@ -57,6 +60,7 @@ void hal_init(void) {
     uart_vfs_dev_use_driver(UART_NUM_0);
     setvbuf(stdout, NULL, _IONBF, 0);
     lcd_console_init();
+    net_init();
 }
 void hal_putc(char c) { putchar(c); lcd_console_putc(c); }
 void hal_clear(void) { const char *s = "\033[2J\033[H"; while (*s) hal_putc(*s++); }
@@ -102,6 +106,6 @@ int hal_getc(void) {
 }
 
 void app_main(void) {
-    hal_init();
+    hal_start();
     jnu_main();
 }

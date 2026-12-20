@@ -1,4 +1,4 @@
-#include "jnu.h"
+#include "yadwos.h"
 
 #define C_RESET  "\033[0m"
 #define C_GREEN  "\033[1;32m"
@@ -10,11 +10,11 @@ typedef void (*cmd_fn)(char *arg);
 struct cmd { const char *name; const char *args; const char *help; cmd_fn fn; };
 
 static const char *logo[] = {
-    "     _ _   _ _   _ ",
-    "    | | \\ | | | | |",
-    " _  | |  \\| | | | |",
-    "| |_| | |\\  | |_| |",
-    " \\___/|_| \\_|\\___/ ",
+    " \\\\    // ",
+    "  \\\\  //  ",
+    "   \\\\//   ",
+    "    ||    ",
+    "    ||    ",
 };
 
 static void uptime_str(void) {
@@ -29,14 +29,20 @@ static int need_arg(const char *arg, const char *usage) {
 }
 
 static void c_help(char *a);
-static void c_about(char *a)  { (void)a; kputs("JNU - Jadwiga is Not Unix.\nA tiny, portable kernel. The next macOS. Seriously.\n"); }
-static void c_uname(char *a)  { (void)a; kprintf("JNU %s %s\n", JNU_VERSION, hal_arch()); }
+static void c_about(char *a)  {
+    (void)a;
+    kputs("yadwOS: a tiny operating system. The next macOS. Seriously.\n"
+          "It runs on JNU (Jadwiga is Not Unix), its kernel,\n"
+          "like macOS runs on Darwin and Darwin on XNU.\n");
+}
+static void c_uname(char *a)  { (void)a; kprintf("JNU %s %s (yadwOS %s)\n", JNU_VERSION, hal_arch(), YADWOS_VERSION); }
 static void c_echo(char *a)   { kprintf("%s\n", a); }
 static void c_clear(char *a)  { (void)a; hal_clear(); }
 static void c_uptime(char *a) { (void)a; uptime_str(); kputs("\n"); }
 static void c_mem(char *a)    { (void)a; kprintf("%u KB free\n", hal_mem_kb()); }
 static void c_ls(char *a)     { (void)a; fs_ls(); }
 static void c_pkg(char *a)    { pkg_cmd(a); }
+static void c_wifi(char *a)   { hal_wifi_cmd(a); }
 static void c_run(char *a) {
     if (!need_arg(a, "run <file> [args]")) return;
     char *args = a;
@@ -76,21 +82,21 @@ static void c_write(char *a) {
 
 static void neofetch_info(int i) {
     switch (i) {
-    case 0: kputs(C_GREEN "jadwiga@jnu" C_RESET); break;
-    case 1: kprintf(C_CYAN "OS:" C_RESET "     JNU %s (%s)", JNU_VERSION, hal_arch()); break;
-    case 2: kprintf(C_CYAN "CPU:" C_RESET "    %s", hal_cpu()); break;
-    case 3: kprintf(C_CYAN "Memory:" C_RESET " %u KB", hal_mem_kb()); break;
-    case 4: kputs(C_CYAN "Uptime:" C_RESET " "); uptime_str(); break;
+    case 0: kputs(C_GREEN "jadwiga@yadwos" C_RESET); break;
+    case 1: kprintf(C_CYAN "OS:" C_RESET "     yadwOS %s", YADWOS_VERSION); break;
+    case 2: kprintf(C_CYAN "Kernel:" C_RESET " JNU %s (%s)", JNU_VERSION, hal_arch()); break;
+    case 3: kprintf(C_CYAN "CPU:" C_RESET "    %s", hal_cpu()); break;
+    case 4: kprintf(C_CYAN "Memory:" C_RESET " %u KB, up ", hal_mem_kb()); uptime_str(); break;
     }
     kputs("\n");
 }
 
 static void c_neofetch(char *a) {
     (void)a;
-    if (hal_cols() >= 60) {            /* wide screen: logo on the left */
-        for (int i = 0; i < 5; i++) { kprintf(C_YELLOW "%s" C_RESET "  ", logo[i]); neofetch_info(i); }
+    if (hal_cols() >= 40) {            /* logo on the left */
+        for (int i = 0; i < 5; i++) { kprintf(C_CYAN "%s" C_RESET "  ", logo[i]); neofetch_info(i); }
     } else {                           /* narrow screen (e.g. M5Stick): logo on top */
-        for (int i = 0; i < 5; i++) kprintf(C_YELLOW "%s" C_RESET "\n", logo[i]);
+        for (int i = 0; i < 5; i++) kprintf(C_CYAN "%s" C_RESET "\n", logo[i]);
         for (int i = 0; i < 5; i++) neofetch_info(i);
     }
 }
@@ -99,6 +105,7 @@ static const struct cmd cmds[] = {
     {"help",     "",              "show this list",         c_help},
     {"neofetch", "",              "system info",            c_neofetch},
     {"pkg",      "<cmd>",         "package manager",        c_pkg},
+    {"wifi",     "<cmd>",         "Wi-Fi networks",         c_wifi},
     {"ls",       "",              "list files",             c_ls},
     {"cat",      "<file>",        "print a file",           c_cat},
     {"write",    "<file> <text>", "write text to a file",   c_write},
@@ -109,7 +116,7 @@ static const struct cmd cmds[] = {
     {"uptime",   "",              "time since boot",        c_uptime},
     {"mem",      "",              "free memory",            c_mem},
     {"uname",    "",              "version and arch",       c_uname},
-    {"about",    "",              "what is JNU",            c_about},
+    {"about",    "",              "what is yadwOS",         c_about},
     {"clear",    "",              "clear the screen",       c_clear},
     {"reboot",   "",              "restart",                c_reboot},
     {"halt",     "",              "stop the system",        c_halt},
@@ -156,7 +163,7 @@ void shell_exec(char *line) {
 void shell_run(void) {
     static char line[128];
     for (;;) {
-        kputs(C_GREEN "jadwiga@jnu" C_RESET ":~$ ");
+        kputs(C_GREEN "jadwiga@yadwos" C_RESET ":~$ ");
         kreadline(line, sizeof line);
         shell_exec(line);
     }

@@ -2,14 +2,10 @@
 
 void jnu_main(void) {
     hal_clear();
-    kputs("\033[1;33m");
-    kputs("     _ _   _ _   _\n");
-    kputs("    | | \\ | | | | |\n");
-    kputs(" _  | |  \\| | | | |\n");
-    kputs("| |_| | |\\  | |_| |\n");
-    kputs(" \\___/|_| \\_|\\___/\n\033[0m");
-    kputs("Jadwiga is Not Unix\n\n");
-    kprintf("JNU %s on %s, %u KB RAM.\nType 'help' to get started.\n\n", JNU_VERSION, hal_arch(), hal_mem_kb());
+    kprintf("\033[1;33mJNU\033[0m kernel %s (%s), %u KB RAM\n", JNU_VERSION, hal_arch(), hal_mem_kb());
     fs_init();
-    shell_run();
+    kputs("Starting the OS...\n\n");
+    os_main();
+    kputs("\nThe OS exited. Halting.\n");
+    hal_halt();
 }

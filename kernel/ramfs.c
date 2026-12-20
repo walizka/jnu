@@ -87,7 +87,7 @@ void fs_ls(void) {
 static void put(const char *name, const char *text) { fs_write(name, text, kstrlen(text), 0); }
 
 static void defaults(void) {
-    put("readme.txt", "JNU - Jadwiga is Not Unix. A kernel, not a cwernel. Type 'help'.");
+    put("readme.txt", "yadwOS on the JNU kernel (Jadwiga is Not Unix). Type 'help'.");
     put("motd", "Mega lightweight, mega awesome.");
 }
 
