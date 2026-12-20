@@ -26,11 +26,12 @@ Mega lightweight: the x86 build of both is **~19 KB of code**, and the same code
 - `pkg`: a package manager that installs apps from an online repository over Wi-Fi
 - JNU Script: a tiny language for apps (see [packages/README.md](packages/README.md))
 - Shell with command history (Up/Down), Ctrl+C and Ctrl+L
-- Commands: `help`, `neofetch`, `pkg`, `wifi`, `ls`, `cat`, `write`, `rm`, `run`, `wipe`, `echo`, `uptime`, `mem`, `uname`, `about`, `clear`, `reboot`, `halt`, `cwernel`
+- Network tools: `ping`, `wget`, and `http` for apps (see the `weather` app)
+- Commands: `help`, `neofetch`, `pkg`, `wifi`, `ping`, `wget`, `ls`, `cat`, `write`, `rm`, `run`, `wipe`, `echo`, `uptime`, `mem`, `uname`, `about`, `clear`, `reboot`, `halt`, `cwernel`
 
 **JNU kernel**
 - Portable core in plain C: no libc, no malloc
-- A hardware layer of 17 functions (`kernel/hal.h`): all you write to port it
+- A hardware layer of 18 functions (`kernel/hal.h`): all you write to port it
 - Filesystem: saved to flash on ESP32 (RAM only on x86)
 - Console with ANSI colors everywhere, including VGA and the M5Stick screen
 - x86: own GDT/IDT, PIC, 100 Hz timer, interrupt-driven keyboard, `hlt` when idle (0% CPU), VGA + serial console, kernel panic on CPU exceptions
@@ -74,8 +75,10 @@ jadwiga@yadwos:~$ pkg list
   fortune      prints a random fortune
   guess        guess the number from 1 to 100
   hello        says hello. try: hello Jadwiga
+  ip           shows your public IP address (needs Wi-Fi)
   moo          a cow says something. try: moo hello
   rps          rock, paper, scissors against JNU
+  weather      the weather right now (needs Wi-Fi). try: weather Krakow
 jadwiga@yadwos:~$ pkg install moo
 Downloading moo...
 Installed moo (390 B). Type 'moo' to run it.
@@ -105,6 +108,8 @@ Want to write your own app? See [packages/README.md](packages/README.md).
 | `wifi connect` | join a network: asks for the name and password (hidden as `*`) |
 | `wifi connect <name> <password>` | the same in one line |
 | `wifi forget` | disconnect and forget the network |
+| `ping <host> [count]` | ping a computer, e.g. `ping google.com` |
+| `wget <url> [file]` | download a file (up to 8 KB) into the filesystem |
 
 The network is remembered and joined again at every boot.
 
@@ -112,7 +117,7 @@ The network is remembered and joined again at every boot.
 
 ```
 kernel/       JNU, the kernel
-  hal.h       17 functions: all you write to port JNU to new hardware
+  hal.h       18 functions: all you write to port JNU to new hardware
 yadwos/       yadwOS, the OS: init, shell, pkg, JNU Script
 arch/x86/     PC / QEMU (Multiboot)
 arch/esp32/   ESP32 via ESP-IDF (+ M5StickC Plus2 screen, buttons, Wi-Fi)
@@ -133,6 +138,7 @@ storage, network...). Any of storage or network may just return -1. Call `hal_st
 - [x] Wi-Fi: install packages without a computer
 - [ ] multitasking (scheduler)
 - [ ] paging and a memory allocator
+- [x] ping, wget, internet access for apps
 - [ ] disk and network drivers for x86
 - [ ] graphics, windows, a dock and the rest of "macOS"
 

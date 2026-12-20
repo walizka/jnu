@@ -43,13 +43,26 @@ One command per line. `$name` is replaced by the variable's value everywhere.
 | `cls` | clear the screen |
 | `color n` / `color` | text color 0-7 (black, red, green, yellow, blue, magenta, cyan, white) / reset |
 | `run command` | run a shell command, e.g. `run ls` |
+| `http var url` | download a web page into a variable (first line, plain text, up to 95 characters). `$error` is empty on success, otherwise `no network`, `not found` or `download failed` |
 | `end` | stop the app |
 
 Comparisons are numeric when both sides are numbers, and text otherwise
 (text only supports `==` and `!=`). An empty side means empty text, so
 `if $args == then ...` checks for "no arguments".
 
-### Example
+### Example: the internet
+
+```
+# desc: the weather right now (needs Wi-Fi). try: weather Krakow
+set city $args
+if $city == then set city Warsaw
+http w https://wttr.in/$city?format=%l:+%C+%t+(feels+%f),+wind+%w
+if $error != then print weather: $error
+if $error != then end
+print $w
+```
+
+### Example: a game
 
 ```
 # desc: guess the number from 1 to 100
