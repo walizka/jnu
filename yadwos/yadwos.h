@@ -13,4 +13,5 @@ void pkg_cmd(char *args);
 
 /* shell.c */
 void shell_exec(char *line);
+int  shell_has_cmd(const char *name);
 void shell_run(void);

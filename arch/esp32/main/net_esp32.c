@@ -156,3 +156,72 @@ int hal_net_get(const char *url, char *buf, size_t max) {
     esp_http_client_cleanup(c);
     return r;
 }
+
+/* ---------- ping ---------- */
+#include "ping/ping_sock.h"
+#include "lwip/netdb.h"
+#include "freertos/queue.h"
+
+typedef struct { int type; uint32_t seq, ttl, ms, size; } ping_ev_t;   /* type: 0 reply, 1 timeout, 2 end */
+static QueueHandle_t pq;
+
+static void ping_push(esp_ping_handle_t h, int type) {
+    ping_ev_t e = { .type = type };
+    uint8_t ttl = 0;
+    esp_ping_get_profile(h, ESP_PING_PROF_SEQNO, &e.seq, sizeof e.seq);
+    esp_ping_get_profile(h, ESP_PING_PROF_TTL, &ttl, sizeof ttl);
+    esp_ping_get_profile(h, ESP_PING_PROF_TIMEGAP, &e.ms, sizeof e.ms);
+    esp_ping_get_profile(h, ESP_PING_PROF_SIZE, &e.size, sizeof e.size);
+    e.ttl = ttl;
+    xQueueSend(pq, &e, 0);                       /* printed by the shell's task, not here */
+}
+static void on_ok(esp_ping_handle_t h, void *a)      { ping_push(h, 0); }
+static void on_timeout(esp_ping_handle_t h, void *a) { ping_push(h, 1); }
+static void on_end(esp_ping_handle_t h, void *a)     { ping_ev_t e = { .type = 2 }; xQueueSend(pq, &e, 0); }
+
+void hal_net_ping(const char *host, int count) {
+    if (!online()) { kputs("ping: not connected. Use 'wifi connect'.\n"); return; }
+    struct addrinfo hint = { .ai_family = AF_INET }, *res = NULL;
+    if (getaddrinfo(host, NULL, &hint, &res) != 0 || !res) { kprintf("ping: unknown host %s\n", host); return; }
+    ip_addr_t target = {0};
+    struct in_addr a4 = ((struct sockaddr_in *)res->ai_addr)->sin_addr;
+    inet_addr_to_ip4addr(ip_2_ip4(&target), &a4);
+    target.type = IPADDR_TYPE_V4;
+    freeaddrinfo(res);
+
+    uint32_t ip = ip_2_ip4(&target)->addr;
+    char ipstr[16];
+    snprintf(ipstr, sizeof ipstr, "%lu.%lu.%lu.%lu", ip & 255, (ip >> 8) & 255, (ip >> 16) & 255, ip >> 24);
+    kprintf("PING %s (%s)\n", host, ipstr);
+
+    if (!pq) pq = xQueueCreate(8, sizeof(ping_ev_t));
+    xQueueReset(pq);
+    esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
+    cfg.target_addr = target;
+    cfg.count = count;
+    esp_ping_callbacks_t cbs = { .on_ping_success = on_ok, .on_ping_timeout = on_timeout, .on_ping_end = on_end };
+    esp_ping_handle_t ping;
+    if (esp_ping_new_session(&cfg, &cbs, &ping) != ESP_OK) { kputs("ping: could not start\n"); return; }
+    esp_ping_start(ping);
+
+    uint32_t sent = 0, got = 0, total = 0, min = ~0u, max = 0;
+    for (;;) {
+        ping_ev_t e;
+        if (xQueueReceive(pq, &e, pdMS_TO_TICKS(50)) != pdTRUE) {
+            if (kbreak()) { esp_ping_stop(ping); kputs("^C\n"); break; }
+            continue;
+        }
+        if (e.type == 2) break;
+        sent++;
+        if (e.type == 0) {
+            got++; total += e.ms;
+            if (e.ms < min) min = e.ms;
+            if (e.ms > max) max = e.ms;
+            kprintf("%u bytes from %s: seq=%u ttl=%u time=%u ms\n", e.size, ipstr, e.seq, e.ttl, e.ms);
+        } else kprintf("Request timeout for seq=%u\n", e.seq);
+    }
+    esp_ping_delete_session(ping);
+    kprintf("--- %s ping statistics ---\n%u sent, %u received, %u%% loss", host, sent, got, sent ? (sent - got) * 100 / sent : 0);
+    if (got) kprintf(", time min/avg/max = %u/%u/%u ms", min, total / got, max);
+    kputs("\n");
+}

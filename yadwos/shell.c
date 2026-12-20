@@ -43,6 +43,45 @@ static void c_mem(char *a)    { (void)a; kprintf("%u KB free\n", hal_mem_kb()); 
 static void c_ls(char *a)     { (void)a; fs_ls(); }
 static void c_pkg(char *a)    { pkg_cmd(a); }
 static void c_wifi(char *a)   { hal_wifi_cmd(a); }
+
+static void c_ping(char *a) {
+    if (!need_arg(a, "ping <host> [count]")) return;
+    char *n = a;
+    while (*n && *n != ' ') n++;
+    if (*n) *n++ = 0;
+    int ok, count = katoi(n, &ok);
+    if (!ok || count < 1) count = 4;
+    if (count > 100) count = 100;
+    hal_net_ping(a, count);
+}
+
+static void c_wget(char *a) {
+    static char data[8192];
+    if (!need_arg(a, "wget <url> [file]")) return;
+    char *file = a;
+    while (*file && *file != ' ') file++;
+    if (*file) *file++ = 0;
+    while (*file == ' ') file++;
+
+    char name[FS_NAME_LEN];
+    if (*file) kstrlcpy(name, file, sizeof name);
+    else {                                     /* name it after the last part of the URL */
+        const char *last = a, *p;
+        for (p = a; *p && *p != '?'; p++) if (*p == '/' && p[1] && p[1] != '?') last = p + 1;
+        size_t k = 0;
+        for (p = last; *p && *p != '?' && *p != '/' && k + 1 < sizeof name; p++) name[k++] = *p;
+        name[k] = 0;
+        if (!k || kstreq(name, "http:") || kstreq(name, "https:")) kstrlcpy(name, "index.html", sizeof name);
+    }
+    kprintf("Downloading %s...\n", a);
+    int n = hal_net_get(a, data, sizeof data - 1);
+    if (n == -1)   { kputs("wget: no network ('wifi connect' first)\n"); return; }
+    if (n == -404) { kputs("wget: 404 not found\n"); return; }
+    if (n < 0)     { kputs("wget: download failed\n"); return; }
+    if (n == (int)sizeof data - 1) kputs("wget: file cut at 8 KB\n");
+    if (fs_write(name, data, (size_t)n, 0)) { kprintf("wget: not enough space (%u B free)\n", fs_free()); return; }
+    kprintf("Saved %d B to %s\n", n, name);
+}
 static void c_run(char *a) {
     if (!need_arg(a, "run <file> [args]")) return;
     char *args = a;
@@ -106,6 +145,8 @@ static const struct cmd cmds[] = {
     {"neofetch", "",              "system info",            c_neofetch},
     {"pkg",      "<cmd>",         "package manager",        c_pkg},
     {"wifi",     "<cmd>",         "Wi-Fi networks",         c_wifi},
+    {"ping",     "<host>",        "ping a computer",        c_ping},
+    {"wget",     "<url> [file]",  "download a file",        c_wget},
     {"ls",       "",              "list files",             c_ls},
     {"cat",      "<file>",        "print a file",           c_cat},
     {"write",    "<file> <text>", "write text to a file",   c_write},
@@ -133,6 +174,11 @@ static void c_help(char *a) {
     }
     kputs("Apps: 'pkg list', then 'pkg install <name>'.\n");
     kputs("Up/Down: history, Ctrl+C: cancel, Ctrl+L: clear\n");
+}
+
+int shell_has_cmd(const char *name) {
+    for (size_t i = 0; i < NCMDS; i++) if (kstreq(name, cmds[i].name)) return 1;
+    return 0;
 }
 
 void shell_exec(char *line) {

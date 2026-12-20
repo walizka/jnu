@@ -22,3 +22,4 @@ int         hal_store_load(const char *key, void *buf, size_t max);  /* bytes re
 /* network. hal_net_get returns bytes read, or: -1 no network, -404 not found, -2 other error */
 int         hal_net_get(const char *url, char *buf, size_t max);
 void        hal_wifi_cmd(char *args);    /* the 'wifi' shell command (board specific) */
+void        hal_net_ping(const char *host, int count);   /* prints results; Ctrl+C stops */

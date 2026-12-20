@@ -9,6 +9,7 @@
 #include "esp_system.h"
 #include "esp_chip_info.h"
 #include "esp_timer.h"
+#include "esp_log.h"
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "sdkconfig.h"
@@ -49,6 +50,7 @@ int hal_store_load(const char *key, void *buf, size_t max) {
 void net_init(void);
 
 void hal_start(void) {
+    esp_log_level_set("*", ESP_LOG_ERROR);   /* keep ESP-IDF chatter out of the console */
     nvs_flash_init();                     /* default partition: Wi-Fi settings */
     store_init();
     gpio_set_direction(PIN_HOLD, GPIO_MODE_OUTPUT);

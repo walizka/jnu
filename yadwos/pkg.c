@@ -77,7 +77,7 @@ static int fetch(const char *name) {
         if (n == PKG_MAX - 1) { kputs("pkg: package too big\n"); return -1; }
         return n;
     }
-    if (n == -404) { kprintf("pkg: no package named '%s'\n", name); return -1; }
+    if (n == -404) { kprintf("pkg: no package named '%s' (see 'pkg list')\n", name); return -1; }
     if (n == -2)   { kputs("pkg: download failed (network error)\n"); return -1; }
     return fetch_link(name);                     /* -1: no network here */
 }
@@ -91,6 +91,7 @@ static int valid_name(const char *s) {
 
 static void install(const char *name) {
     if (!valid_name(name)) { kprintf("pkg: bad package name '%s'\n", name); return; }
+    if (shell_has_cmd(name)) { kprintf("pkg: '%s' is built into yadwOS, just type it\n", name); return; }
     kprintf("Downloading %s...\n", name);
     int n = fetch(name);
     if (n < 0) return;

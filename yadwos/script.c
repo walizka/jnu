@@ -8,6 +8,7 @@
  *   goto label   gosub label   return   end
  *   rand x 1 100   len n $text   sleep 500   cls   color 2   color
  *   run ls                         (any shell command)
+ *   http w https://wttr.in/?format=3   (download into a variable, text only)
  *
  * $var is replaced by its value everywhere. In 'let', bare names are variables.
  * $args holds what was typed after the app name. Ctrl+C stops a script. */
@@ -265,6 +266,21 @@ static void exec(char *s) {
         else if (ok && c >= 0 && c <= 7) kprintf("\033[1;%dm", 30 + c);
     }
     else if (kstreq(cmd, "run"))   shell_exec(s);
+    else if (kstreq(cmd, "http")) {
+        static char page[512];
+        char *v = word(&s);
+        int n = hal_net_get(s, page, sizeof page - 1);
+        if (n < 0) { var_set(v, ""); var_set("error", n == -1 ? "no network" : n == -404 ? "not found" : "download failed"); return; }
+        char clean[VVAL]; size_t k = 0;        /* keep printable ASCII, first line only */
+        for (int i = 0; i < n && k + 1 < sizeof clean; i++) {
+            char c = page[i];
+            if (c == '\n') break;
+            if (c >= ' ' && c < 0x7f) clean[k++] = c;
+        }
+        clean[k] = 0;
+        var_set(v, clean);
+        var_set("error", "");
+    }
     else err("unknown command");
 }
 
