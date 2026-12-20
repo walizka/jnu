@@ -36,6 +36,11 @@ int kgetc(void) {
     if (pending >= 0) { int c = pending; pending = -1; return c; }
     return hal_getc();
 }
+int kpoll(void) {
+    if (pending >= 0) { int c = pending; pending = -1; return c; }
+    return hal_trygetc();
+}
+
 int kbreak(void) {
     if (pending >= 0) return 0;
     int c = hal_trygetc();
@@ -129,6 +134,11 @@ void kreadline(char *buf, size_t max) {
             return;
         }
         if (c == 3) { kputs("^C\n"); n = 0; buf[0] = 0; return; }   /* Ctrl+C */
+        if ((c == KEY_BTN_A || c == KEY_BTN_B) && n == 0) {       /* hardware buttons */
+            kstrlcpy(buf, c == KEY_BTN_A ? "neofetch" : "clear", max);
+            kputs(buf); kputs("\n");
+            return;
+        }
         if (c == 0x0c) { hal_clear(); return; }                     /* Ctrl+L */
         if (c == '\b' || c == 0x7f) {
             if (n) { n--; buf[n] = 0; kputs("\b \b"); }

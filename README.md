@@ -10,7 +10,7 @@ They stack up the way Apple's do:
 | XNU | **JNU** | the kernel: screen and keyboard, files, memory, hardware |
 
 Mega lightweight: the x86 build of both is **~19 KB of code**, and the same code runs on an
-**ESP32** (tested on an M5StickC Plus2, with its own screen, buttons and Wi-Fi).
+**ESP32**, tested on an M5StickC Plus2 and a LilyGO T-Embed CC1101 (screen, buttons, knob, Wi-Fi).
 
 ```
  \\    //   jadwiga@yadwos
@@ -24,7 +24,7 @@ Mega lightweight: the x86 build of both is **~19 KB of code**, and the same code
 
 **yadwOS**
 - `pkg`: a package manager that installs apps from an online repository over Wi-Fi
-- JNU Script: a tiny language for apps (see [packages/README.md](packages/README.md))
+- JNU Script: a tiny language for apps, with cursor control for games and animations
 - Shell with command history (Up/Down), Ctrl+C and Ctrl+L
 - Network tools: `ping`, `wget`, and `http` for apps (see the `weather` app)
 - Commands: `help`, `neofetch`, `pkg`, `wifi`, `ping`, `wget`, `ls`, `cat`, `write`, `rm`, `run`, `wipe`, `echo`, `uptime`, `mem`, `uname`, `about`, `clear`, `reboot`, `halt`, `cwernel`
@@ -35,7 +35,9 @@ Mega lightweight: the x86 build of both is **~19 KB of code**, and the same code
 - Filesystem: saved to flash on ESP32 (RAM only on x86)
 - Console with ANSI colors everywhere, including VGA and the M5Stick screen
 - x86: own GDT/IDT, PIC, 100 Hz timer, interrupt-driven keyboard, `hlt` when idle (0% CPU), VGA + serial console, kernel panic on CPU exceptions
-- ESP32: Wi-Fi + HTTPS, serial console; on the M5StickC Plus2 a 40x12 color screen console and two buttons (A = `neofetch`, B = `clear`)
+- ESP32: Wi-Fi + HTTPS, serial console, and a color screen console on supported boards:
+  - M5StickC Plus2: 40x12, button A = `neofetch`, B = `clear`
+  - LilyGO T-Embed CC1101: 53x15, knob turns = Up/Down (history), knob press = Enter, side button = `neofetch`
 
 ## Quick start
 
@@ -71,17 +73,16 @@ JNU has no network driver on x86 yet, so there `pkg` gets packages through `jnu-
 ```
 jadwiga@yadwos:~$ pkg list
   calc         calculator. type things like (2+3)*4
+  cmatrix      the Matrix digital rain (a cmatrix port). any key quits
   countdown    countdown timer. try: countdown 10
-  fortune      prints a random fortune
-  guess        guess the number from 1 to 100
-  hello        says hello. try: hello Jadwiga
-  ip           shows your public IP address (needs Wi-Fi)
-  moo          a cow says something. try: moo hello
-  rps          rock, paper, scissors against JNU
+  cowsay       a cow says what you type (a cowsay port). try: cowsay hello
+  ...
+  sl           a steam train drives across the screen (an sl port)
+  snake        snake! arrows or wasd to steer, or buttons A/B to turn. q quits
   weather      the weather right now (needs Wi-Fi). try: weather Krakow
-jadwiga@yadwos:~$ pkg install moo
-Downloading moo...
-Installed moo (390 B). Type 'moo' to run it.
+jadwiga@yadwos:~$ pkg install cmatrix
+Downloading cmatrix...
+Installed cmatrix (938 B). Type 'cmatrix' to run it.
 ```
 
 | command | what it does |
@@ -92,12 +93,17 @@ Installed moo (390 B). Type 'moo' to run it.
 | `pkg installed` | what is installed |
 | `pkg repo [url]` | show or change the repository (`pkg repo default` resets it) |
 
-The repository is a folder of `<name>.jsh` files plus an `index.txt`, served over HTTPS. The default one is
-[packages/](packages/) in this repo, read from GitHub. Anyone can host another one and point `pkg repo` at it.
+Packages live in their own repository: **[walizka/yadwos-packages](https://github.com/walizka/yadwos-packages)**.
+It's a folder of `<name>.jsh` files plus an `index.txt`, served over HTTPS, so anyone can add apps with a pull
+request, or host another repository and point `pkg repo` at it.
+
+Why not Debian or Homebrew packages? Their programs are built for Linux/macOS and need a full Unix
+(libc, processes, an MMU). JNU is Not Unix, so classic tools are ported instead: `cmatrix`, `sl`, `cowsay`, `snake`...
 
 Without Wi-Fi, `pkg` asks the computer on the USB cable instead, and `jnu-term` answers with the same packages.
 
-Want to write your own app? See [packages/README.md](packages/README.md).
+Want to write your own app? The JNU Script reference is in the
+[yadwos-packages README](https://github.com/walizka/yadwos-packages#readme).
 
 ## Wi-Fi (ESP32)
 
@@ -120,9 +126,10 @@ kernel/       JNU, the kernel
   hal.h       18 functions: all you write to port JNU to new hardware
 yadwos/       yadwOS, the OS: init, shell, pkg, JNU Script
 arch/x86/     PC / QEMU (Multiboot)
-arch/esp32/   ESP32 via ESP-IDF (+ M5StickC Plus2 screen, buttons, Wi-Fi)
-packages/     the app repository pkg installs from
+arch/esp32/   ESP32 via ESP-IDF (+ board support in main/board.h)
 tools/        jnu-term (terminal + offline package server), genfont.py (screen font)
+
+yadwos-packages (separate repo)   the apps pkg installs
 ```
 
 ## Porting

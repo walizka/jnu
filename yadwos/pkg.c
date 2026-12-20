@@ -1,8 +1,8 @@
 /* pkg: the yadwOS package manager.
  *
  * Packages are JNU Script apps in an online repository: a folder of <name>.jsh
- * files plus index.txt, served over HTTPS. The default is this project's
- * packages/ folder on GitHub; 'pkg repo <url>' picks another one.
+ * files plus index.txt, served over HTTPS. The default is github.com/walizka/yadwos-packages;
+ * 'pkg repo <url>' picks another one.
  *
  * With no network (e.g. x86 in QEMU), pkg asks the computer on the serial link
  * instead: tools/jnu-term answers with the same files.
@@ -12,7 +12,7 @@
 #include "yadwos.h"
 
 #define PKG_MAX 8192
-#define DEFAULT_REPO "https://raw.githubusercontent.com/walizka/jnu/main/packages/"
+#define DEFAULT_REPO "https://raw.githubusercontent.com/walizka/yadwos-packages/main/"
 static char buf[PKG_MAX];
 static char repo[160];
 

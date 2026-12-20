@@ -1,9 +1,0 @@
-  calc         calculator. type things like (2+3)*4
-  countdown    countdown timer. try: countdown 10
-  fortune      prints a random fortune
-  guess        guess the number from 1 to 100
-  hello        says hello. try: hello Jadwiga
-  ip           shows your public IP address (needs Wi-Fi)
-  moo          a cow says something. try: moo hello
-  rps          rock, paper, scissors against JNU
-  weather      the weather right now (needs Wi-Fi). try: weather Krakow

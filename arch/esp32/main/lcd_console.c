@@ -1,5 +1,5 @@
-/* JNU text console on an ST7789 screen (M5StickC Plus2: 240x135, landscape).
- * 40x12 characters, 6x11 font, ANSI colors, cursor. Framebuffer in RAM; only
+/* JNU text console on an ST7789 screen (see board.h for sizes and pins).
+ * 6x11 font, ANSI colors, cursor. Framebuffer in RAM; only
  * changed rows are sent, and only when the system waits for a key. */
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -13,20 +13,13 @@
 #include "lcd_console.h"
 #include "font6x11.h"
 
-/* M5StickC Plus2 pins */
-#define PIN_MOSI 15
-#define PIN_SCLK 13
-#define PIN_CS    5
-#define PIN_DC   14
-#define PIN_RST  12
-#define PIN_BL   27
+#include "board.h"
 
-#define LCD_W 240
-#define LCD_H 135
-#define GAP_X  40
-#define GAP_Y  53
-#define COLS (LCD_W / FONT_W)   /* 40 */
-#define ROWS (LCD_H / FONT_H)   /* 12 */
+#define COLS (LCD_W / FONT_W)   /* 40 on M5StickC Plus2, 53 on T-Embed */
+#define ROWS (LCD_H / FONT_H)   /* 12 on M5StickC Plus2, 15 on T-Embed */
+
+int lcd_cols(void) { return COLS; }
+int lcd_rows(void) { return ROWS; }
 
 /* RGB565 byte-swapped (ST7789 wants big-endian) */
 #define RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
@@ -106,29 +99,37 @@ static void raw_putc(char c) {
     if (cy == ROWS) scroll();
 }
 
-/* tiny ANSI parser: ESC [ n ; n m / 2J / H */
-static int esc, esc_val;
-static void ansi_param(void) {
-    if (esc_val == 0) { fg = 7; bold = 0; }
-    else if (esc_val == 1) bold = 1;
-    else if (esc_val >= 30 && esc_val <= 37) fg = esc_val - 30;
-    esc_val = 0;
+/* ANSI escapes: ESC[...m colors, ESC[r;cH move, ESC[2J clear, ESC[K erase line, ESC[?25l/h cursor */
+static int esc, priv, np, par[4], cursor_on = 1;
+static void sgr(int v) {
+    if (v == 0) { fg = 7; bold = 0; }
+    else if (v == 1) bold = 1;
+    else if (v >= 30 && v <= 37) fg = v - 30;
 }
 
 void lcd_console_putc(char c) {
     cursor_hide();
     if (esc == 0) { if (c == 033) esc = 1; else raw_putc(c); return; }
-    if (esc == 1) { esc = (c == '[') ? 2 : 0; esc_val = 0; return; }
-    if (c >= '0' && c <= '9') { esc_val = esc_val * 10 + (c - '0'); return; }
-    if (c == ';') { ansi_param(); return; }
-    if (c == 'm') ansi_param();
+    if (esc == 1) { esc = (c == '[') ? 2 : 0; np = 0; par[0] = 0; priv = 0; return; }
+    if (c == '?') { priv = 1; return; }
+    if (c >= '0' && c <= '9') { par[np] = par[np] * 10 + (c - '0'); return; }
+    if (c == ';') { if (np < 3) par[++np] = 0; return; }
+    np++;
+    if (priv) { if (par[0] == 25) cursor_on = (c == 'h'); }
+    else if (c == 'm') for (int i = 0; i < np; i++) sgr(par[i]);
     else if (c == 'J') clear();
-    else if (c == 'H') cx = cy = 0;
+    else if (c == 'H' || c == 'f') {
+        int r = par[0] ? par[0] : 1, col = np > 1 && par[1] ? par[1] : 1;
+        cy = (r > ROWS ? ROWS : r) - 1; cx = (col > COLS ? COLS : col) - 1;
+    }
+    else if (c == 'K') {
+        for (int x = cx; x < COLS; x++) { cells[cy][x].ch = ' '; draw_cell(x, cy); }
+    }
     esc = 0;
 }
 
 void lcd_console_flush(void) {
-    if (!cursor_drawn && cx < COLS) {          /* cursor: bar under the cell */
+    if (cursor_on && !cursor_drawn && cx < COLS) {   /* cursor: bar under the cell */
         uint16_t col = SWAP(palette[10]);
         for (int y = FONT_H - 2; y < FONT_H; y++)
             for (int x = 0; x < FONT_W; x++) fb[(cy * FONT_H + y) * LCD_W + cx * FONT_W + x] = col;
@@ -167,7 +168,7 @@ void lcd_console_init(void) {
     esp_lcd_panel_init(panel);
     esp_lcd_panel_invert_color(panel, true);
     esp_lcd_panel_swap_xy(panel, true);
-    esp_lcd_panel_mirror(panel, false, true);
+    esp_lcd_panel_mirror(panel, MIRROR_X, MIRROR_Y);
     esp_lcd_panel_set_gap(panel, GAP_X, GAP_Y);
 
     clear();

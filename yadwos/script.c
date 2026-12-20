@@ -8,6 +8,10 @@
  *   goto label   gosub label   return   end
  *   rand x 1 100   len n $text   sleep 500   cls   color 2   color
  *   run ls                         (any shell command)
+ *   at row col   cursor off|on     inkey k (no waiting: empty if no key)
+ *   chr c 65     ord n A     mid part 2 3 text     find pos needle text
+ *   keys: letters, enter, space, up, down, left, right, esc, btnA, btnB
+ *   $cols and $rows hold the screen size
  *   http w https://wttr.in/?format=3   (download into a variable, text only)
  *
  * $var is replaced by its value everywhere. In 'let', bare names are variables.
@@ -15,7 +19,7 @@
 #include "yadwos.h"
 
 #define MAX_LINES 256
-#define NVARS     32
+#define NVARS     128
 #define VNAME     12
 #define VVAL      96
 #define LINE      200
@@ -84,7 +88,9 @@ static int atom(void) {
         char name[VNAME]; int k = 0;
         while (is_id(*ep)) { if (k < VNAME - 1) name[k++] = *ep; ep++; }
         name[k] = 0;
-        int ok, v = katoi(var_get(name), &ok);
+        const char *val = var_get(name);
+        if (!*val) return 0;                     /* unset (or empty) counts as 0 */
+        int ok, v = katoi(val, &ok);
         if (!ok) eerr = 1;
         return v;
     }
@@ -129,6 +135,13 @@ static char *word(char **s) {                /* cut the next space-separated wor
     while (**s && **s != ' ') (*s)++;
     if (**s) *(*s)++ = 0;
     while (**s == ' ') (*s)++;
+    return w;
+}
+static char *word1(char **s) {               /* like word(), but keeps the rest's leading spaces */
+    while (**s == ' ') (*s)++;
+    char *w = *s;
+    while (**s && **s != ' ') (*s)++;
+    if (**s) *(*s)++ = 0;
     return w;
 }
 static char *find_str(char *s, const char *pat) {
@@ -187,6 +200,28 @@ static int condition(char *c) {
     return ok ? v != 0 : *c != 0;
 }
 
+/* key code -> name ("a", "up", "btnA", ...). Reads the rest of an arrow sequence. */
+static void key_name(int c, int (*more)(void), char *out) {
+    if (c == 033) {
+        int b = more();
+        if (b == '[') {
+            int d = more();
+            const char *n = d == 'A' ? "up" : d == 'B' ? "down" : d == 'C' ? "right" : d == 'D' ? "left" : "esc";
+            kstrlcpy(out, n, 8); return;
+        }
+        kstrlcpy(out, "esc", 8); return;
+    }
+    if (c == KEY_BTN_A) { kstrlcpy(out, "btnA", 8); return; }
+    if (c == KEY_BTN_B) { kstrlcpy(out, "btnB", 8); return; }
+    if (c == '\r' || c == '\n') { kstrlcpy(out, "enter", 8); return; }
+    if (c == ' ') { kstrlcpy(out, "space", 8); return; }
+    out[0] = (char)c; out[1] = 0;
+}
+static int more_wait(void) {                 /* next byte of an escape sequence, ~50 ms max */
+    uint32_t t = hal_millis();
+    for (;;) { int c = kpoll(); if (c >= 0) return c; if (hal_millis() - t > 50) return -1; }
+}
+
 /* ---------- statements ---------- */
 static void exec(char *s) {
     while (*s == ' ') s++;
@@ -207,7 +242,7 @@ static void exec(char *s) {
     }
 
     char *cmd = word(&s);
-    if (kstreq(cmd, "set"))  { char *v = word(&s); var_set(v, s); }
+    if (kstreq(cmd, "set"))  { char *v = word1(&s); var_set(v, s); }
     else if (kstreq(cmd, "let")) {
         char *v = word(&s);
         if (*s == '=') s++;
@@ -222,11 +257,39 @@ static void exec(char *s) {
         kreadline(buf, sizeof buf);
         var_set(v, buf);
     }
-    else if (kstreq(cmd, "key")) {
-        char *v = word(&s);
-        char k[2] = { (char)kgetc(), 0 };
-        if (k[0] == 3) { stop = 1; return; }
-        var_set(v, k);
+    else if (kstreq(cmd, "key") || kstreq(cmd, "inkey")) {
+        char *v = word(&s), name[8] = "";
+        int c = kstreq(cmd, "key") ? kgetc() : kpoll();
+        if (c == 3) { stop = 1; return; }
+        if (c >= 0) key_name(c, more_wait, name);
+        var_set(v, name);
+    }
+    else if (kstreq(cmd, "at")) {
+        int ok1, ok2, r = eval(word(&s), &ok1), c = eval(s, &ok2);
+        if (!ok1 || !ok2) { err("usage: at row col"); return; }
+        kprintf("\033[%d;%dH", r, c);
+    }
+    else if (kstreq(cmd, "cursor")) kputs(kstreq(s, "off") ? "\033[?25l" : "\033[?25h");
+    else if (kstreq(cmd, "chr")) {
+        char *v = word(&s); int ok, c = eval(s, &ok);
+        char t[2] = { (char)(ok && c >= 32 && c < 127 ? c : ' '), 0 };
+        var_set(v, t);
+    }
+    else if (kstreq(cmd, "ord")) { char *v = word1(&s); var_set_int(v, (unsigned char)s[0]); }
+    else if (kstreq(cmd, "find")) {
+        char *v = word(&s), *needle = word(&s);
+        char *p = *needle ? find_str(s, needle) : 0;
+        var_set_int(v, p ? (int)(p - s) + 1 : 0);
+    }
+    else if (kstreq(cmd, "mid")) {
+        char *v = word(&s); int o1, o2;
+        int start = eval(word(&s), &o1), len = eval(word1(&s), &o2);
+        if (!o1 || !o2) { err("usage: mid var start len text"); return; }
+        int n = (int)kstrlen(s);
+        char t[VVAL]; int k = 0;
+        for (int i = start - 1; i < start - 1 + len && i < n && k + 1 < VVAL; i++) if (i >= 0) t[k++] = s[i];
+        t[k] = 0;
+        var_set(v, t);
     }
     else if (kstreq(cmd, "if")) {
         char *t = find_str(s, " then ");
@@ -298,6 +361,8 @@ int script_run(const char *src_in, const char *args) {
         if (*p) p++;
     }
     var_set("args", args);
+    var_set_int("cols", hal_cols());
+    var_set_int("rows", hal_rows());
     int steps = 0;
     for (pc = 0; pc < nlines && !stop; pc++) {
         char raw[LINE], line[LINE];
@@ -308,7 +373,7 @@ int script_run(const char *src_in, const char *args) {
         exec(line);
         if (++steps % 64 == 0 && kbreak()) { kputs("^C\n"); stop = 1; }
     }
-    kputs("\033[0m");
+    kputs("\033[0m\033[?25h");
     running = 0;
     return 0;
 }

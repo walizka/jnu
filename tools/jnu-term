@@ -4,20 +4,22 @@
 usage:
   jnu-term [port]          connect to a board (default: first /dev/ttyACM* or /dev/ttyUSB*)
   jnu-term --qemu [elf]    start JNU in QEMU (default: jnu.elf next to the Makefile) and connect
-  jnu-term --mkindex       rebuild packages/index.txt
+  jnu-term --mkindex       rebuild index.txt in the local package repository
 
 quit: Ctrl+]
 
-When JNU runs `pkg install <name>`, it asks over the serial link and jnu-term answers
-from the repo's packages/ folder, or downloads the package from GitHub if it is not there.
+When yadwOS has no network and runs `pkg install <name>`, it asks over the serial link and
+jnu-term answers from a local clone of yadwos-packages (next to this repo, or $YADWOS_PACKAGES),
+or downloads the package from GitHub.
 No dependencies: Python standard library only.
 """
 import glob, os, re, select, subprocess, sys, termios, time, tty, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PKG_DIR = ROOT / "packages"
-REMOTE = "https://raw.githubusercontent.com/walizka/jnu/main/packages/"
+# a local copy of the package repository (git clone of yadwos-packages next to this repo), if any
+PKG_DIR = Path(os.environ.get("YADWOS_PACKAGES", ROOT.parent / "yadwos-packages"))
+REMOTE = "https://raw.githubusercontent.com/walizka/yadwos-packages/main/"
 
 # ---------- packages ----------
 

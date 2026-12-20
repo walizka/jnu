@@ -11,6 +11,7 @@ void kreadline(char *buf, size_t max);
 void kreadline_secret(char *buf, size_t max);   /* shows * instead of the text */
 int  kgetc(void);              /* blocking read (honors a pushed-back key) */
 int  kbreak(void);             /* non-blocking: 1 if Ctrl+C was pressed */
+int  kpoll(void);              /* non-blocking read: a key, or -1 */
 
 /* lib */
 int    kstreq(const char *a, const char *b);

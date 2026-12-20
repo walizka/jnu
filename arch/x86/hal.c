@@ -33,25 +33,35 @@ static void vga_raw(char c) {
 }
 /* ANSI colors -> VGA (0=black,1=red,2=green,3=yellow,4=blue,5=magenta,6=cyan,7=white) */
 static const uint8_t ansi2vga[8] = {0, 4, 2, 6, 1, 5, 3, 7};
-static int esc_state, esc_val, esc_bold;
-static void ansi_param(void) {
-    if (esc_val == 0) { attr = 0x07; esc_bold = 0; }
-    else if (esc_val == 1) esc_bold = 1;
-    else if (esc_val >= 30 && esc_val <= 37) attr = (attr & 0xF0) | ansi2vga[esc_val - 30] | (esc_bold ? 8 : 0);
-    esc_val = 0;
+/* ANSI escapes: ESC[...m colors, ESC[r;cH move, ESC[2J clear, ESC[K erase line, ESC[?25l/h cursor */
+static int esc_state, esc_bold, esc_priv, np, par[4], cursor_on = 1;
+static void sgr(int v) {
+    if (v == 0) { attr = 0x07; esc_bold = 0; }
+    else if (v == 1) { esc_bold = 1; attr |= 8; }
+    else if (v >= 30 && v <= 37) attr = (attr & 0xF0) | ansi2vga[v - 30] | (esc_bold ? 8 : 0);
 }
 static void vga_putc(char c) {
     if (esc_state == 0) { if (c == 033) esc_state = 1; else vga_raw(c); }
-    else if (esc_state == 1) { esc_state = (c == '[') ? 2 : 0; esc_val = 0; }
-    else {
-        if (c >= '0' && c <= '9') { esc_val = esc_val * 10 + (c - '0'); return; }
-        if (c == ';') { ansi_param(); return; }
-        if (c == 'm') ansi_param();
+    else if (esc_state == 1) {
+        esc_state = (c == '[') ? 2 : 0;
+        np = 0; par[0] = 0; esc_priv = 0;
+    } else {
+        if (c == '?') { esc_priv = 1; return; }
+        if (c >= '0' && c <= '9') { par[np] = par[np] * 10 + (c - '0'); return; }
+        if (c == ';') { if (np < 3) par[++np] = 0; return; }
+        np++;
+        if (esc_priv) { if (par[0] == 25) cursor_on = (c == 'h'); }
+        else if (c == 'm') for (int i = 0; i < np; i++) sgr(par[i]);
         else if (c == 'J') vga_clear();
-        else if (c == 'H') { row = col = 0; }
+        else if (c == 'H' || c == 'f') {
+            int r = np > 0 && par[0] ? par[0] : 1, cc = np > 1 && par[1] ? par[1] : 1;
+            row = (r > H ? H : r) - 1; col = (cc > W ? W : cc) - 1;
+        }
+        else if (c == 'K') for (int x = col; x < W; x++) vga[row * W + x] = (uint16_t)attr << 8 | ' ';
         esc_state = 0;
     }
-    vga_cursor();
+    if (cursor_on) vga_cursor();
+    else { outb(0x3D4, 14); outb(0x3D5, 0xFF); outb(0x3D4, 15); outb(0x3D5, 0xFF); }  /* off-screen */
 }
 
 /* ---------- COM1 ---------- */
@@ -181,6 +191,7 @@ const char *hal_arch(void) { return "i686"; }
 const char *hal_cpu(void) { const char *p = cpu_name; while (*p == ' ') p++; return p; }
 uint32_t hal_mem_kb(void) { return mem_kb; }
 int hal_cols(void) { return 80; }
+int hal_rows(void) { return 25; }
 
 int hal_trygetc(void) {
     if (ktail != khead) { char c = kbuf[ktail]; ktail = (ktail + 1) % sizeof kbuf; return (uint8_t)c; }
