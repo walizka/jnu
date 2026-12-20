@@ -2,7 +2,7 @@
 
 Następny macOS. Na razie: kernel (nie cwernel).
 
-Mega lightweight: cały kernel x86 to **~8 KB kodu**, a ten sam rdzeń chodzi na **ESP32**.
+Mega lightweight: cały kernel x86 to **~8 KB kodu**, a ten sam rdzeń chodzi na **ESP32** (przetestowane na M5StickC Plus2).
 
 ```
      _ _   _ _   _    jadwiga@jnu
