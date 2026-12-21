@@ -19,6 +19,7 @@
 #include <sys/sysctl.h>
 #endif
 #include "jnu.h"
+#include "yadwos.h"
 
 static struct termios saved;
 static int raw_on;
@@ -171,11 +172,15 @@ static int run_cooked(const char *cmd) {
     return st < 0 ? 1 : WEXITSTATUS(st);
 }
 
-int hal_system(const char *name, const char *line) {
-    if (strchr(name, '\'') || strchr(name, '/') == name) { if (access(name, X_OK)) return -1; }
+static int sys_has(const char *name) {
+    if (strchr(name, '\'')) return 0;
     char check[300];
     snprintf(check, sizeof check, "command -v -- '%s' >/dev/null 2>&1", name);
-    if (strchr(name, '\'') || system(check) != 0) return -1;
+    return system(check) == 0;
+}
+
+int hal_system(const char *name, const char *line) {
+    if (!sys_has(name)) return -1;
     return run_cooked(line);
 }
 
@@ -193,9 +198,25 @@ void hal_wifi_cmd(char *args) {
     kputs("Wi-Fi is handled by the system here. Check the connection with: ping example.com\n");
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     hal_start();
     fs_init();
+    if (argc > 2 && !strcmp(argv[1], "-c")) {      /* yadwsh -c "command": run one command and exit */
+        char first[32];
+        size_t n = strcspn(argv[2], " ");
+        if (n < sizeof first) {                     /* a yadwOS app that isn't installed yet: get it */
+            memcpy(first, argv[2], n);
+            first[n] = 0;
+            if (fs_flags(first) < 0 && !shell_has_cmd(first) && !sys_has(first)) {
+                char get[64];
+                snprintf(get, sizeof get, "pkg install %s", first);
+                shell_exec(get);
+            }
+        }
+        shell_exec(argv[2]);
+        fflush(stdout);
+        return 0;
+    }
     os_main();
     return 0;
 }
