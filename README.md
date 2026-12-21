@@ -9,6 +9,17 @@ They stack up the way Apple's do:
 | Darwin | **yadwOS** | the OS: shell, package manager, script language, apps |
 | XNU | **JNU** | the kernel: screen and keyboard, files, memory, hardware |
 
+**On PCs**, yadwOS also comes as a full desktop system with X and dwm, on **JNU 1.0**, a kernel built from
+the FreeBSD kernel the way XNU is built from BSD:
+
+| repo | what |
+|---|---|
+| **jnu** (this) | the tiny JNU kernel + yadwOS, written from scratch: ESP32 boards, old PCs, live USB |
+| [jnu-bsd](https://github.com/walizka/jnu-bsd) | JNU 1.0, the PC kernel (FreeBSD-based) |
+| [yadwos-pc](https://github.com/walizka/yadwos-pc) | yadwOS PC: dwm desktop, image, QEMU launcher |
+| [yadwsh](https://github.com/walizka/yadwsh) | the yadwOS shell as a normal program (FreeBSD, Linux, macOS) |
+| [yadwos-packages](https://github.com/walizka/yadwos-packages) | apps for `pkg install` |
+
 Mega lightweight: the x86 build of both is **~19 KB of code**, and the same code runs on an
 **ESP32**, tested on an M5StickC Plus2 and a LilyGO T-Embed CC1101 (screen, buttons, knob, Wi-Fi).
 
