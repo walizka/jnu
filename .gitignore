@@ -5,3 +5,4 @@ arch/esp32/sdkconfig
 arch/esp32/sdkconfig.old
 yadwos.iso
 build-iso/
+yadwsh

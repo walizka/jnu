@@ -2,7 +2,9 @@
 #include "hal.h"
 
 /* JNU: the kernel. Console, filesystem, hardware (through hal.h). */
+#ifndef JNU_VERSION
 #define JNU_VERSION "0.3"
+#endif
 
 /* console.c */
 void kputs(const char *s);

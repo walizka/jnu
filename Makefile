@@ -47,3 +47,9 @@ yadwos.iso: jnu.elf tools/iso/limine.conf $(wildcard $(PKG_DIR)/*.jsh)
 	rm -rf build-iso
 
 iso: yadwos.iso
+
+# yadwsh: the yadwOS shell as a normal program (yadwOS PC on the BSD-based JNU kernel, FreeBSD, Linux, macOS)
+HOSTCC ?= cc
+yadwsh: kernel/console.c kernel/ramfs.c arch/posix/hal_posix.c $(OS) kernel/jnu.h kernel/hal.h yadwos/yadwos.h
+	$(HOSTCC) -O2 -Wall -Wextra -Ikernel -Iyadwos -DFS_ARENA=262144 -DNVARS=512 \
+	  -DJNU_VERSION="\"$$(uname -r | cut -d- -f1)\"" -o $@ kernel/console.c kernel/ramfs.c arch/posix/hal_posix.c $(OS)
