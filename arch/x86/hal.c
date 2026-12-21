@@ -279,6 +279,8 @@ void hal_link_puts(const char *s) { while (*s) serial_putc(*s++); }
 /* no network card driver yet */
 int hal_net_get(const char *url, char *buf, size_t max) { (void)url; (void)buf; (void)max; return -1; }
 void hal_net_ping(const char *host, int count) { (void)host; (void)count; kputs("ping: no network driver in JNU on x86 yet\n"); }
+int hal_system(const char *name, const char *line) { (void)name; (void)line; return -1; }
+int hal_sys_pkg(const char *name) { (void)name; return -1; }
 void hal_wifi_cmd(char *args) { (void)args; kputs("wifi: this computer has no Wi-Fi driver in JNU yet\n"); }
 
 /* no disk driver yet: files live in RAM only */

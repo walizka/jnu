@@ -25,5 +25,8 @@ int         hal_store_save(const char *key, const void *data, size_t len);
 int         hal_store_load(const char *key, void *buf, size_t max);  /* bytes read, -2 if missing, -1 if no storage */
 /* network. hal_net_get returns bytes read, or: -1 no network, -404 not found, -2 other error */
 int         hal_net_get(const char *url, char *buf, size_t max);
-void        hal_wifi_cmd(char *args);    /* the 'wifi' shell command (board specific) */
+void        hal_wifi_cmd(char *args);
+/* hosted systems (yadwOS PC): run the system's own programs and packages. -1 = not available here */
+int         hal_system(const char *name, const char *line);   /* run 'line' if program 'name' exists */
+int         hal_sys_pkg(const char *name);                    /* install a system package */    /* the 'wifi' shell command (board specific) */
 void        hal_net_ping(const char *host, int count);   /* prints results; Ctrl+C stops */

@@ -10,6 +10,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <sys/utsname.h>
 #include <termios.h>
 #include <time.h>
@@ -29,9 +30,7 @@ static void restore(void) {
     fflush(stdout);
 }
 
-void hal_start(void) {
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    setvbuf(stdout, NULL, _IOFBF, 1 << 16);
+static void raw_mode(void) {
     if (tcgetattr(0, &saved) == 0) {
         struct termios t = saved;
         t.c_lflag &= ~(ICANON | ECHO | ISIG);     /* Ctrl+C reaches yadwOS: it stops apps */
@@ -40,6 +39,12 @@ void hal_start(void) {
         tcsetattr(0, TCSANOW, &t);
         raw_on = 1;
     }
+}
+
+void hal_start(void) {
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    setvbuf(stdout, NULL, _IOFBF, 1 << 16);
+    raw_mode();
     atexit(restore);
     signal(SIGPIPE, SIG_IGN);
 }
@@ -155,7 +160,32 @@ void hal_net_ping(const char *host, int count) {
     snprintf(cmd, sizeof cmd, "ping -c %d %s", count, host);
     restore();
     system(cmd);
-    hal_start();
+    raw_mode();
+}
+
+/* ---------- the system's own programs and packages ---------- */
+static int run_cooked(const char *cmd) {
+    restore();                                   /* normal terminal for the program */
+    int st = system(cmd);
+    raw_mode();
+    return st < 0 ? 1 : WEXITSTATUS(st);
+}
+
+int hal_system(const char *name, const char *line) {
+    if (strchr(name, '\'') || strchr(name, '/') == name) { if (access(name, X_OK)) return -1; }
+    char check[300];
+    snprintf(check, sizeof check, "command -v -- '%s' >/dev/null 2>&1", name);
+    if (strchr(name, '\'') || system(check) != 0) return -1;
+    return run_cooked(line);
+}
+
+int hal_sys_pkg(const char *name) {
+    if (access("/usr/sbin/pkg", X_OK)) return -1;   /* FreeBSD-style package manager only */
+    char cmd[300];
+    kprintf("'%s' is not a yadwOS app: installing it from the system packages.\n", name);
+    if (geteuid() == 0) snprintf(cmd, sizeof cmd, "pkg install -y '%s'", name);
+    else snprintf(cmd, sizeof cmd, "su root -c \"pkg install -y '%s'\"", name);
+    return run_cooked(cmd);
 }
 
 void hal_wifi_cmd(char *args) {

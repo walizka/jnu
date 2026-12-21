@@ -192,6 +192,11 @@ void shell_exec(char *line) {
     if (*arg) *arg++ = 0;
     while (*arg == ' ') arg++;
 
+    /* on yadwOS PC these are the real system's programs (they see the whole disk) */
+    static const char *const sys_first[] = { "ls", "cat", "rm", "echo", "uname", "uptime", "clear", "neofetch", "ping" };
+    for (size_t i = 0; i < sizeof sys_first / sizeof *sys_first; i++)
+        if (kstreq(p, sys_first[i]) && hal_system(p, line) >= 0) return;
+
     for (size_t i = 0; i < NCMDS; i++)
         if (kstreq(p, cmds[i].name)) { cmds[i].fn(arg); return; }
 
@@ -203,6 +208,7 @@ void shell_exec(char *line) {
         script_run(fs_read(name), args);
         return;
     }
+    if (hal_system(p, line) >= 0) return;  /* yadwOS PC: the system's own programs */
     kprintf(C_RED "%s" C_RESET ": command not found (try 'help')\n", p);
 }
 

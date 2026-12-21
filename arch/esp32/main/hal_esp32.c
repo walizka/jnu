@@ -159,6 +159,8 @@ int hal_trygetc(void) {
     return -1;
 }
 
+int hal_system(const char *name, const char *line) { (void)name; (void)line; return -1; }
+int hal_sys_pkg(const char *name) { (void)name; return -1; }
 const char *hal_bundle(size_t *len) { *len = 0; return NULL; }
 void hal_link_puts(const char *s) { fputs(s, stdout); }   /* serial only, not the screen */
 

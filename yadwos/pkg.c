@@ -65,6 +65,8 @@ static int fetch_link(const char *name) {
 }
 
 /* internet first, then the serial link */
+static int quiet_404;   /* install() tries the system packages before giving up */
+
 static int fetch(const char *name) {
     char url[200];
     kstrlcpy(url, repo_url(), sizeof url);
@@ -77,7 +79,10 @@ static int fetch(const char *name) {
         if (n == PKG_MAX - 1) { kputs("pkg: package too big\n"); return -1; }
         return n;
     }
-    if (n == -404) { kprintf("pkg: no package named '%s' (see 'pkg list')\n", name); return -1; }
+    if (n == -404) {
+        if (!quiet_404) kprintf("pkg: no package named '%s' (see 'pkg list')\n", name);
+        return -404;
+    }
     if (n == -2)   { kputs("pkg: download failed (network error)\n"); return -1; }
     return fetch_link(name);                     /* -1: no network here */
 }
@@ -93,7 +98,15 @@ static void install(const char *name) {
     if (!valid_name(name)) { kprintf("pkg: bad package name '%s'\n", name); return; }
     if (shell_has_cmd(name)) { kprintf("pkg: '%s' is built into yadwOS, just type it\n", name); return; }
     kprintf("Downloading %s...\n", name);
+    quiet_404 = 1;
     int n = fetch(name);
+    quiet_404 = 0;
+    if (n == -404) {
+        /* not a yadwOS app: on yadwOS PC, try the system's packages (fastfetch, firefox...) */
+        if (hal_sys_pkg(name) >= 0) return;
+        kprintf("pkg: no package named '%s' (see 'pkg list')\n", name);
+        return;
+    }
     if (n < 0) return;
     int r = fs_write(name, buf, (size_t)n, FS_APP);
     if (r == -2) { kprintf("pkg: not enough space (%u B free)\n", fs_free()); return; }
